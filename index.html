@@ -1,0 +1,1314 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#141210">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<script src="backend.js"></script>
+<title>Azkar</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Scheherazade+New:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f0e0c; --panel:#151310; --raise:#1c1915; --hi:#242019; --line:#2d2821;
+  --ink:#ede6d8; --dim:#9b9184; --faint:#6a625a; --teal:#33a37a; --teal-d:#1f6a50; --teal-soft:rgba(51,163,122,.14);
+  --gold:#d6b46f; --good:#62b76b; --warn:#e2a651; --bad:#d7684f; --qur:#f4ecdb;
+  /* tajweed colours = the King Fahd colour-tajweed muṣḥaf's own palettes (dark: palette 1, light: palette 0) */
+  --g-silent:#9d9999; --g-madd_small:#ffc1e0; --g-madd_stop:#ff8e3b; --g-madd_hamza:#ff5e8e; --g-madd_lazim:#e30000;
+  --g-ghunnah:#26b55d; --g-qalqalah:#00deff; --g-tafkhim:#3c84d5;
+  --qfont:'KFGQPC HAFS','Scheherazade New','Amiri Quran',Amiri,serif;
+  --ar:2.6rem; --r:14px;
+}
+:root[data-theme="light"]{
+  --bg:#f4f0e7; --panel:#faf7f1; --raise:#ffffff; --hi:#eee8db; --line:#e1d8c5;
+  --ink:#221e18; --dim:#6b6255; --faint:#9a9083; --teal:#1f8a63; --teal-d:#17694b; --teal-soft:rgba(31,138,99,.12);
+  --gold:#9a7420; --good:#2f8a3f; --warn:#b2741b; --bad:#b4442f; --qur:#1d1a15;
+  --g-silent:#a5a5a5; --g-madd_small:#ce9e00; --g-madd_stop:#ff7b00; --g-madd_hamza:#f40000; --g-madd_lazim:#b50000;
+  --g-ghunnah:#09b000; --g-qalqalah:#2fadff; --g-tafkhim:#3f48e6;
+}
+@font-face{font-family:'KFGQPC HAFS';src:url(fonts/hafs.woff2) format('woff2');font-display:swap}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,sans-serif}
+button{background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:.5rem .95rem;font:inherit;font-size:.85rem;cursor:pointer;white-space:nowrap}
+button:hover:not(:disabled){border-color:var(--teal)}
+button:disabled{opacity:.35;cursor:default}
+button.pri{background:var(--teal);border-color:var(--teal);color:#06231a;font-weight:600}
+:root[data-theme="light"] button.pri{color:#fff}
+button.ghost{background:transparent;border-color:transparent;color:var(--dim)}
+button.ghost:hover{color:var(--ink);border-color:var(--line)}
+button.sm{padding:.3rem .6rem;font-size:.76rem}
+.dim{color:var(--dim)} .faint{color:var(--faint)}
+.ar{font-family:var(--qfont);direction:rtl}
+.hidden{display:none!important}
+input,select,textarea{background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:9px;padding:.45rem .6rem;font:inherit;font-size:.88rem}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--teal)}
+
+/* top bar */
+#top{display:flex;align-items:center;gap:.8rem;padding:.75rem 1.2rem;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:20}
+#brand{display:flex;align-items:baseline;gap:.55rem;cursor:pointer}
+#brand b{font-size:1.02rem;font-weight:600;letter-spacing:.01em}
+#brand span{font-size:.75rem;color:var(--faint)}
+#times{margin-left:auto;display:flex;gap:.9rem;font-size:.76rem;color:var(--faint);font-variant-numeric:tabular-nums}
+#times b{color:var(--dim);font-weight:500}
+#times .now b{color:var(--teal)}
+#engineDot{display:inline-flex;align-items:center;gap:.4rem;font-size:.74rem;color:var(--faint)}
+#engineDot i{width:7px;height:7px;border-radius:50%;background:var(--faint)}
+#engineDot.ok i{background:var(--good)} #engineDot.wait i{background:var(--warn)} #engineDot.err i{background:var(--bad)}
+
+main{max-width:1000px;margin:0 auto;padding:1.4rem 1.2rem 2rem}
+@media (min-width:1200px){main{max-width:1560px;padding:1.2rem 2rem 1.5rem}}
+@media (min-width:2000px){main{max-width:1800px}:root{--ar:3rem}}
+
+/* home */
+.periods{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem}
+@media (max-width:1000px){.periods{grid-template-columns:1fr}}
+.pcard{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:1.3rem 1.4rem;display:flex;flex-direction:column;gap:.9rem;position:relative}
+.pcard.current{border-color:var(--teal-d);box-shadow:0 0 0 1px var(--teal-d) inset}
+.pcard .hd{display:flex;justify-content:space-between;align-items:flex-start;gap:1rem}
+.pcard h2{margin:0;font-size:1.15rem;font-weight:600}
+.pcard.sleep .arh{font-size:1.5rem}
+.pcard .arh{font-family:var(--qfont);font-size:1.6rem;color:var(--qur);line-height:1.6;direction:rtl}
+.pcard .win{font-size:.8rem;color:var(--dim);font-variant-numeric:tabular-nums}
+.badge{font-size:.7rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--teal);border:1px solid var(--teal-d);border-radius:999px;padding:.15rem .6rem}
+.badge.done{color:var(--good);border-color:var(--good)}
+.prog{display:flex;align-items:center;gap:.9rem}
+.bar{flex:1;height:8px;border-radius:5px;background:var(--hi);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--teal);border-radius:5px;transition:width .3s}
+.prog span{font-size:.82rem;color:var(--dim);font-variant-numeric:tabular-nums;min-width:4.5rem;text-align:right}
+.pcard .act{display:flex;gap:.6rem;align-items:center}
+.pcard .act .meta{font-size:.76rem;color:var(--faint);margin-left:auto}
+.section-h{margin:2rem 0 .7rem;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:600}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:.5rem}
+.day{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:.6rem .5rem;text-align:center;font-size:.74rem;color:var(--faint)}
+.day.today{border-color:var(--teal-d)}
+.day b{display:block;color:var(--dim);font-weight:500;margin-bottom:.35rem}
+.day .dots{display:flex;justify-content:center;gap:.4rem}
+.day .dots i{width:12px;height:12px;border-radius:50%;border:1.5px solid var(--line);display:inline-block}
+.day .dots i.full{background:var(--teal);border-color:var(--teal)}
+.day .dots i.part{background:linear-gradient(90deg,var(--teal) 50%,transparent 50%);border-color:var(--teal-d)}
+.homenote{margin-top:1.6rem;font-size:.8rem;color:var(--faint);line-height:1.6}
+
+/* session */
+#session{display:flex;flex-direction:column;gap:1rem}
+.sbody{display:flex;flex-direction:column;gap:1rem}
+.side{display:flex;flex-direction:column;gap:.7rem}
+.slist{display:none}
+@media (min-width:1200px){
+  .sbody{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:1.4rem;align-items:start}
+  .artext{font-size:calc(var(--ar) * 1.15)}
+  .side{position:sticky;top:72px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:1.1rem 1rem;max-height:calc(100vh - 92px)}
+  .slist{display:flex;flex-direction:column;gap:.15rem;overflow-y:auto;border-top:1px solid var(--line);padding-top:.6rem;min-height:120px;flex:1}
+  #btnList{display:none}
+}
+.btnrow{display:flex;gap:.5rem;justify-content:center}
+.shead{display:flex;align-items:center;gap:.7rem}
+.shead h3{margin:0;font-size:1rem;font-weight:600}
+.shead .cnt{font-size:.8rem;color:var(--dim);font-variant-numeric:tabular-nums}
+.shead .sp{flex:1}
+.segs{display:flex;gap:3px}
+.segs i{flex:1;height:5px;border-radius:3px;background:var(--hi);cursor:pointer;transition:background .2s}
+.segs i.done{background:var(--teal)}
+.segs i.cur{background:var(--gold)}
+.segs i.part{background:linear-gradient(90deg,var(--teal-d) var(--p),var(--hi) var(--p))}
+.reader{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:1.4rem 1.6rem 1.2rem;display:flex;flex-direction:column;gap:.9rem}
+.rtitle{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+.rtitle h2{margin:0;font-size:1.02rem;font-weight:600}
+.rtitle .tag{font-size:.7rem;color:var(--faint);border:1px solid var(--line);border-radius:999px;padding:.1rem .55rem}
+.rtitle .tag.warn{color:var(--warn);border-color:var(--warn)}
+.rtitle .sp{flex:1}
+.artext{font-family:var(--qfont);direction:rtl;text-align:center;font-size:var(--ar);line-height:2.05;color:var(--qur);margin:.3rem 0;font-feature-settings:"mark" 1,"mkmk" 1}
+.artext .w{border-radius:6px;padding:0 .04em;transition:background .25s}
+.artext .w.heard{background:var(--teal-soft)}
+.artext .w.lahn{text-decoration:underline dotted var(--gold);text-decoration-thickness:2px;text-underline-offset:.45em;cursor:help}
+.artext .w.slip{text-decoration:underline wavy var(--bad);text-decoration-thickness:2px;text-underline-offset:.45em}
+.artext .w.flash{background:rgba(214,180,111,.18)}
+html.tj .g-silent{color:var(--g-silent)} html.tj .g-madd_small{color:var(--g-madd_small)} html.tj .g-madd_stop{color:var(--g-madd_stop)}
+html.tj .g-madd_hamza{color:var(--g-madd_hamza)} html.tj .g-madd_lazim{color:var(--g-madd_lazim)} html.tj .g-ghunnah{color:var(--g-ghunnah)}
+html.tj .g-qalqalah{color:var(--g-qalqalah)} html.tj .g-tafkhim{color:var(--g-tafkhim)}
+.legend{display:none;justify-content:center;flex-wrap:wrap;gap:.25rem .4rem;font-size:.74rem;color:var(--dim)}
+html.tj .legend{display:flex}
+.legend i{font-style:normal;display:inline-flex;align-items:center;gap:.4rem;cursor:pointer;padding:.15rem .6rem;border-radius:999px;border:1px solid transparent}
+.legend i:hover,.legend i.on{border-color:var(--line);background:var(--raise)}
+.legend i.none{opacity:.35}
+.legend em{width:.62rem;height:.62rem;border-radius:50%;display:inline-block}
+.legend b{font-weight:600;color:var(--ink)}
+.legend small{font-size:.66rem;color:var(--faint)}
+.tjd{text-align:center;font-size:.8rem;color:var(--dim);line-height:1.5;margin:-.2rem auto 0;max-width:720px}
+.tjd:empty{display:none}
+.artext .w.tjhit{outline:2px solid var(--gold);outline-offset:2px}
+.artext .seg{display:block}
+.artext .seg.bism{font-size:.82em;color:var(--dim);margin-bottom:.2rem}
+.artext .seg.inline{display:inline}
+.artext .qend{font-size:.9em;margin:0 .1em}
+.artext .w{cursor:help}
+.trans{text-align:center;color:var(--ink);opacity:.86;font-size:1rem;line-height:1.65;margin:0 auto;max-width:820px}
+.trans .vn{color:var(--gold);font-size:.78rem;margin:0 .25rem 0 .5rem}
+.trans>div+div{margin-top:.7rem}
+.trans .bm{color:var(--dim);font-size:.92em}
+.trans:empty{display:none}
+.trlabel{text-align:center;color:var(--faint);font-size:.72rem;margin:-.4rem 0 0}
+.trlabel:empty{display:none}
+.virtue{text-align:center;color:var(--gold);font-size:.84rem;margin:0 auto;max-width:760px;line-height:1.55}
+.virtue:empty{display:none}
+.gradel{text-align:center;color:var(--faint);font-size:.76rem;margin:-.4rem auto 0;max-width:760px;line-height:1.5}
+.gradel:empty{display:none}
+.tag.g-ok{color:var(--good);border-color:var(--good)}
+.tag.g-weak{color:var(--warn);border-color:var(--warn)}
+.tag.g-disp{color:var(--gold);border-color:var(--gold)}
+.tag.g-unk{color:var(--faint)}
+.ditem .gw{color:var(--warn)} .ditem .gd{color:var(--gold)}
+.srcl{text-align:center;color:var(--faint);font-size:.76rem;margin:0}
+.note{font-size:.8rem;color:var(--warn);border:1px solid var(--line);border-left:3px solid var(--warn);border-radius:9px;padding:.5rem .75rem;margin:0;line-height:1.5}
+.panel{border:1px solid var(--line);border-radius:11px;background:var(--raise)}
+.panel>summary{list-style:none;cursor:pointer;padding:.55rem .8rem;font-size:.82rem;color:var(--dim);display:flex;align-items:center;gap:.5rem}
+.panel>summary::-webkit-details-marker{display:none}
+.panel>summary::after{content:"▾";margin-left:auto;color:var(--faint)}
+.panel[open]>summary::after{content:"▴"}
+.panel .body{padding:0 .8rem .6rem}
+.panel.slips{border-color:var(--bad)}
+.panel.slips>summary{color:var(--bad)}
+.item{padding:.55rem 0;border-top:1px solid var(--line)}
+.item:first-child{border-top:none}
+.item .arw{font-family:var(--qfont);direction:rtl;text-align:right;font-size:1.45rem;line-height:1.8;color:var(--qur)}
+.item .en{font-size:.82rem;color:var(--dim);line-height:1.5}
+.disc{font-size:.72rem;color:var(--faint);margin:.2rem 0 .1rem}
+
+/* dock */
+.dock{display:flex;flex-direction:column;align-items:center;gap:.8rem;padding:.6rem 0}
+.dock .l{display:flex;justify-content:flex-end;gap:.5rem}
+.dock .r{display:flex;justify-content:flex-start;gap:.5rem}
+.ring{position:relative;width:190px;height:190px;border:none;background:transparent;padding:0;cursor:pointer;user-select:none;transition:transform .08s}
+.ring:active{transform:scale(.97)}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .bg{fill:var(--panel);stroke:var(--hi);stroke-width:9}
+.ring .fg{fill:none;stroke:var(--teal);stroke-width:9;stroke-linecap:round;transition:stroke-dashoffset .25s}
+.ring .mk{stroke:var(--bg);stroke-width:3}
+.ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none}
+.ring .n{font-size:3.4rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.ring .of{font-size:.85rem;color:var(--dim);margin-top:.35rem}
+.ring.done .fg{stroke:var(--good)}
+.pointer-hint{font-size:.82rem;color:var(--gold);text-align:center}
+.ring.bump .n{animation:bump .25s}
+@keyframes bump{50%{transform:scale(1.12)}}
+.beads{display:flex;justify-content:center;gap:.45rem;margin-top:.2rem}
+.beads i{width:13px;height:13px;border-radius:50%;border:2px solid var(--line);transition:all .2s}
+.beads i.on{background:var(--teal);border-color:var(--teal)}
+.mic{display:flex;align-items:center;gap:.75rem;justify-content:center;flex-wrap:wrap}
+.micbtn{display:inline-flex;align-items:center;gap:.55rem;border-radius:999px;padding:.55rem 1.1rem;font-weight:600}
+.micbtn i{width:9px;height:9px;border-radius:50%;background:var(--faint)}
+.micbtn.on{border-color:var(--bad);color:var(--ink)}
+.micbtn.on i{background:var(--bad);animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.lvl{width:70px;height:5px;border-radius:3px;background:var(--hi);overflow:hidden}
+.lvl i{display:block;height:100%;width:0;background:var(--teal);transition:width .1s}
+#micStatus{font-size:.78rem;color:var(--faint)}
+#heard{font-family:var(--qfont);direction:rtl;font-size:1rem;color:var(--faint);text-align:center;min-height:1.6em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.nextup{text-align:center;font-size:.8rem;color:var(--faint)}
+.keys{text-align:center;font-size:.72rem;color:var(--faint);margin-top:.3rem}
+.keys kbd{font:inherit;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 .35rem;color:var(--dim)}
+html.focus .reader .rtitle .tag, html.focus .legend, html.focus .tjd, html.focus .panel, html.focus .srcl, html.focus .note, html.focus .keys, html.focus #heard, html.focus .gradel, html.focus .virtue{display:none}
+
+/* drawer */
+#drawer{position:fixed;top:0;right:0;bottom:0;width:360px;max-width:92vw;background:var(--panel);border-left:1px solid var(--line);z-index:40;transform:translateX(100%);transition:transform .2s;display:flex;flex-direction:column}
+#drawer.open{transform:none}
+#drawer .dh{padding:1rem;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:.5rem}
+#drawer .dh b{flex:1}
+#dlist{overflow-y:auto;padding:.5rem;display:flex;flex-direction:column;gap:.35rem}
+.ditem{display:flex;align-items:center;gap:.6rem;text-align:left;width:100%;padding:.55rem .7rem;border-radius:10px;background:transparent}
+.slist .ditem{padding:.38rem .6rem;border-color:transparent}
+.slist .ditem .t{font-size:.8rem}
+.slist .ditem.done .t{color:var(--faint)}
+.ditem.cur{background:var(--hi);border-color:var(--gold)}
+.ditem .t{flex:1;font-size:.84rem;white-space:normal;line-height:1.3}
+.ditem .c{font-size:.75rem;color:var(--dim);font-variant-numeric:tabular-nums}
+.ditem.done .c{color:var(--good)}
+.ditem .warn{color:var(--warn)}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:35;display:none}
+#scrim.on{display:block}
+
+/* summary */
+#summary .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:2rem;text-align:center;display:flex;flex-direction:column;gap:.8rem;align-items:center}
+#summary .big{font-size:1.5rem;font-weight:600}
+#summary .arh{font-family:var(--qfont);font-size:2rem;color:var(--qur)}
+#summary .stats{display:flex;gap:2rem;color:var(--dim);font-size:.9rem;font-variant-numeric:tabular-nums}
+#summary .stats b{display:block;font-size:1.4rem;color:var(--ink)}
+#summary .left{width:100%;max-width:520px;text-align:left}
+
+/* modal */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;align-items:center;justify-content:center;z-index:50;padding:1rem}
+.modal.open{display:flex}
+.mbox{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);width:100%;max-width:560px;max-height:90vh;overflow:auto;padding:1.3rem 1.4rem}
+.mbox h3{margin:0 0 1rem;font-size:1.05rem}
+.mbox h4{margin:1.2rem 0 .5rem;font-size:.76rem;letter-spacing:.06em;text-transform:uppercase;color:var(--faint)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.7rem}
+.fld{display:flex;flex-direction:column;gap:.3rem;font-size:.8rem;color:var(--dim)}
+.chk{display:flex;align-items:center;gap:.5rem;font-size:.85rem;color:var(--ink);margin:.35rem 0}
+.mact{display:flex;justify-content:flex-end;gap:.5rem;margin-top:1.2rem}
+.custom-row{display:flex;align-items:center;gap:.5rem;font-size:.84rem;padding:.3rem 0}
+.custom-row span{flex:1}
+#toast{position:fixed;bottom:1.2rem;left:50%;transform:translateX(-50%);background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:.55rem 1rem;font-size:.84rem;z-index:60;display:none}
+#toast.on{display:block}
+.bkrow{display:flex;flex-wrap:wrap;gap:.5rem}.btnlike{display:inline-flex;align-items:center;cursor:pointer;background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:.3rem .6rem;font-size:.76rem}
+
+/* phone (Pixel): the counter and mic sit in a bar at the bottom, always in reach while reading */
+@media (max-width:760px){
+  #top{flex-wrap:wrap;gap:.25rem .6rem;padding:.5rem .75rem}
+  #brand span{display:none}
+  #times{order:9;flex-basis:100%;margin-left:0;overflow-x:auto;gap:.85rem;font-size:.7rem;scrollbar-width:none;padding:.1rem 0}
+  #times::-webkit-scrollbar{display:none}
+  #times>*{white-space:nowrap;flex:none}
+  #engineDot{margin-left:auto}
+  #engineDot span{display:none}
+  main{padding:.7rem .55rem 12rem}
+  .periods{gap:.7rem}
+  .week{gap:.25rem}
+  .day{padding:.45rem .1rem;font-size:.64rem}
+  .day .dots{gap:.18rem}
+  .day .dots i{width:9px;height:9px}
+  .shead{flex-wrap:wrap;gap:.3rem .4rem}
+  .shead h3{font-size:.95rem}
+  .shead .sp{display:none}
+  #btnList{margin-left:auto}
+  .reader{padding:.9rem .7rem .8rem;gap:.7rem}
+  .rtitle h2{font-size:.95rem}
+  .legend{gap:.2rem .25rem;font-size:.68rem}
+  .legend i{padding:.12rem .45rem;gap:.3rem}
+  .legend small{display:none}
+  .tjd{font-size:.74rem}
+  .artext{line-height:2.2;margin:.1rem 0}
+  .trans{font-size:.93rem}
+  .side{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--panel);border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.28);display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.85rem;row-gap:.45rem;align-items:center;padding:.6rem .85rem calc(.65rem + env(safe-area-inset-bottom))}
+  .dock{display:contents}
+  .dock>div:first-child{grid-column:1;grid-row:1/span 2;display:flex;flex-direction:column;align-items:center;gap:.3rem}
+  .ring{width:86px;height:86px}
+  .ring .n{font-size:1.8rem}
+  .ring .of{font-size:.6rem;margin-top:.1rem}
+  .beads{gap:.22rem;margin-top:0;flex-wrap:wrap;max-width:90px}
+  .beads i{width:7px;height:7px;border-width:1.5px}
+  .btnrow{grid-column:2;grid-row:1}
+  .btnrow button{flex:1;padding:.55rem .3rem}
+  .mic{grid-column:2;grid-row:2;gap:.4rem .55rem;justify-content:flex-start}
+  .micbtn{flex:1;justify-content:center;padding:.6rem .8rem}
+  .lvl{width:44px;flex:none}
+  #micStatus{flex-basis:100%;text-align:center;font-size:.68rem}
+  #micStatus:empty{display:none}
+  #heard,.nextup,.keys,.pointer-hint{display:none!important}
+  #toast{bottom:9.5rem;max-width:92vw}
+  .modal{padding:.5rem}
+  .mbox{padding:1rem .9rem}
+  .grid3{grid-template-columns:1fr 1fr}
+  #summary .card{padding:1.3rem .9rem}
+  #summary .stats{gap:1.2rem}
+}
+</style>
+</head>
+<body>
+<div id="top">
+  <div id="brand" title="Home"><b>Azkar</b><span id="dateLabel"></span></div>
+  <div id="times"></div>
+  <span id="engineDot" title="Local listener"><i></i><span>listener</span></span>
+  <button class="ghost sm" id="btnTheme" title="Light / dark">Light</button>
+  <button class="ghost sm" id="btnSettings" title="Settings">⚙ Settings</button>
+</div>
+
+<main>
+  <!-- HOME -->
+  <section id="home">
+    <div class="periods" id="periodCards"></div>
+    <div class="section-h">This week</div>
+    <div class="week" id="week"></div>
+    <p class="homenote">Recite as you normally do, counting on your fingers. The listener runs on this phone (Quran Lab's model, the one Talqin uses) and logs each full recitation; tap the counter whenever it misses one.</p>
+    <p class="homenote" id="engNote"></p>
+  </section>
+
+  <!-- SESSION -->
+  <section id="session" class="hidden">
+    <div class="shead">
+      <button class="ghost sm" id="btnHome">← Home</button>
+      <h3 id="sTitle"></h3>
+      <span class="cnt" id="sCount"></span>
+      <span class="sp"></span>
+      <button class="ghost sm" id="btnSmaller" title="Smaller text">A−</button>
+      <button class="ghost sm" id="btnBigger" title="Larger text">A+</button>
+      <button class="ghost sm" id="btnFocus" title="Only the text and the counter">Focus</button>
+      <button class="sm" id="btnList">☰ All</button>
+    </div>
+    <div class="segs" id="segs"></div>
+
+    <div class="sbody">
+    <div class="reader">
+      <div class="rtitle">
+        <h2 id="dTitle"></h2>
+        <span class="tag" id="dPeriod"></span>
+        <span class="tag hidden" id="dGrade"></span>
+        <span class="sp"></span>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div class="tjd" id="legendDesc"></div>
+      <div class="artext" id="dArabic"></div>
+      <div class="trans" id="dTrans"></div>
+      <p class="trlabel" id="dTrLabel"></p>
+      <p class="virtue" id="dVirtue"></p>
+      <p class="srcl" id="dSource"></p>
+      <p class="gradel" id="dGradeText"></p>
+      <p class="note hidden" id="dNote"></p>
+      <details class="panel slips hidden" id="slipPanel" open>
+        <summary id="slipSum"></summary>
+        <div class="body" id="slipList"></div>
+      </details>
+      <details class="panel hidden" id="watchPanel">
+        <summary id="watchSum"></summary>
+        <div class="body" id="watchList"></div>
+      </details>
+    </div>
+
+    <div class="side">
+    <div class="dock">
+      <div>
+        <button class="ring" id="ring" title="Tap or press Space to count one">
+          <svg viewBox="0 0 190 190"><circle class="bg" cx="95" cy="95" r="82"/><circle class="fg" id="ringFg" cx="95" cy="95" r="82" stroke-dasharray="515.22" stroke-dashoffset="515.22"/><g id="ringMarks"></g></svg>
+          <div class="in"><div class="n" id="rN">0</div><div class="of" id="rOf"></div></div>
+        </button>
+        <div class="beads" id="beads"></div>
+      </div>
+      <div class="btnrow">
+        <button id="btnPrev" title="Previous (←)">‹ Prev</button>
+        <button id="btnUndo" title="Undo one (Backspace)">−1</button>
+        <button id="btnNext" title="Next (→)">Next ›</button>
+      </div>
+    </div>
+    <div class="pointer-hint hidden" id="pointerHint">Recite it, then tap the counter.</div>
+    <div class="mic">
+      <button class="micbtn" id="btnMic"><i></i><span id="micLabel">Start listening</span></button>
+      <span class="lvl"><i id="lvl"></i></span>
+      <span id="micStatus"></span>
+    </div>
+    <div id="heard"></div>
+    <div class="nextup" id="nextUp"></div>
+    <div class="keys"><kbd>Space</kbd> +1 · <kbd>⌫</kbd> −1 · <kbd>←</kbd> <kbd>→</kbd> move · <kbd>M</kbd> mic · <kbd>F</kbd> focus</div>
+    <div class="slist" id="slist"></div>
+    </div>
+    </div>
+  </section>
+
+  <!-- SUMMARY -->
+  <section id="summary" class="hidden">
+    <div class="card">
+      <div class="arh">ٱلْحَمْدُ لِلَّهِ</div>
+      <div class="big" id="sumTitle"></div>
+      <div class="stats" id="sumStats"></div>
+      <div class="left" id="sumLeft"></div>
+      <div style="display:flex;gap:.6rem"><button id="btnSumBack">Back to the list</button><button class="pri" id="btnSumHome">Done</button></div>
+    </div>
+  </section>
+</main>
+
+<div id="scrim"></div>
+<aside id="drawer">
+  <div class="dh"><b id="drawerTitle">All adhkar</b><button class="ghost sm" id="btnResetPeriod">Reset counts</button><button class="ghost sm" id="btnCloseDrawer">✕</button></div>
+  <div id="dlist"></div>
+</aside>
+
+<!-- Settings -->
+<div class="modal" id="settingsModal"><div class="mbox">
+  <h3>Settings</h3>
+  <h4>Listening</h4>
+  <div class="grid2">
+    <label class="fld">Listener
+      <select id="sEngine"><option value="local">On this phone — Quran Lab's model (recommended)</option><option value="browser">Browser — Chrome speech</option></select></label>
+    <label class="fld">Microphone<select id="sMic"><option value="">Default</option></select></label>
+    <label class="fld">Counting tolerance
+      <select id="sTol"><option value="0.2">Strict</option><option value="0.3">Normal</option><option value="0.4">Lenient — if it misses counts</option></select></label>
+    <div class="fld" style="justify-content:flex-end">
+      <label class="chk"><input type="checkbox" id="sAutoMic"> Start listening when I begin</label>
+      <label class="chk"><input type="checkbox" id="sHints"> Pronunciation hints</label>
+    </div>
+  </div>
+  <h4>Reading</h4>
+  <label class="chk"><input type="checkbox" id="sTajweed"> Tajweed colours</label>
+  <label class="chk"><input type="checkbox" id="sTrans"> Show translation</label>
+  <label class="chk"><input type="checkbox" id="sSound"> Soft tick on each count, chime when one is complete</label>
+  <h4>Backup</h4>
+  <div class="bkrow">
+    <button class="sm" id="btnExport" type="button">Save a backup</button>
+    <label class="btnlike">Restore from a backup<input type="file" id="fImport" accept=".json,application/json" hidden></label>
+  </div>
+  <p class="faint" style="font-size:.75rem;margin:.3rem 0 0">Counts and history live on this phone. A backup is a small file; restoring also takes the PC version's azkar_progress.json.</p>
+  <h4>Prayer times</h4>
+  <div class="grid3">
+    <label class="fld">Place<input id="sPlace"></label>
+    <label class="fld">Latitude<input id="sLat" type="number" step="0.001"></label>
+    <label class="fld">Longitude<input id="sLng" type="number" step="0.001"></label>
+  </div>
+  <div class="grid2" style="margin-top:.7rem">
+    <label class="fld">Fajr angle
+      <select id="sFajr"><option value="15/15">ISNA (15°)</option><option value="18/17">Muslim World League (18°)</option><option value="18/18">Karachi (18°)</option><option value="18.5/18.5">Umm al-Qura (18.5°)</option><option value="19.5/17.5">Egyptian (19.5°)</option></select></label>
+    <label class="fld">ʿAṣr
+      <select id="sAsr"><option value="1">Standard (Shāfiʿī, Mālikī, Ḥanbalī)</option><option value="2">Ḥanafī</option></select></label>
+  </div>
+  <label class="chk"><input type="checkbox" id="sAuto"> Open the evening set from ʿAṣr, the morning set from Fajr</label>
+  <h4>Your own adhkar</h4>
+  <div id="customList"></div>
+  <button class="sm" id="btnAddCustom" style="margin-top:.4rem">+ Add a dhikr</button>
+  <div class="mact"><button id="btnCancelSettings">Cancel</button><button class="pri" id="btnSaveSettings">Save</button></div>
+</div></div>
+
+<!-- Custom -->
+<div class="modal" id="customModal"><div class="mbox">
+  <h3>Add a dhikr</h3>
+  <form id="customForm">
+    <label class="fld">Title<input id="cTitle" required placeholder="e.g. Subḥān Allāh al-ʿAẓīm"></label>
+    <label class="fld" style="margin-top:.7rem">Arabic, with full tashkeel<textarea id="cArabic" rows="2" dir="rtl" class="ar" style="font-size:1.4rem" required placeholder="سُبْحَانَ ٱللَّهِ ٱلْعَظِيمِ"></textarea></label>
+    <label class="fld" style="margin-top:.7rem">Meaning (optional)<input id="cTrans"></label>
+    <div class="grid2" style="margin-top:.7rem">
+      <label class="fld">How many times<input id="cTarget" type="number" min="1" max="1000" value="33" required></label>
+      <label class="fld">When<select id="cPeriod"><option value="both">Morning and evening</option><option value="morning">Morning</option><option value="evening">Evening</option><option value="sleep">Before sleep</option></select></label>
+    </div>
+    <p class="faint" style="font-size:.76rem">Saving takes a few seconds while the listener learns how it should sound.</p>
+    <div class="mact"><button type="button" id="btnCancelCustom">Cancel</button><button class="pri" type="submit" id="btnSaveCustom">Save</button></div>
+  </form>
+</div></div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
+const fmtTime = (dt) => dt.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+const hm12 = (s) => { if (!s) return ""; const [h, m] = s.split(":").map(Number); return fmtTime(new Date(2000, 0, 1, h, m)); };
+const minsBetween = (a, b) => { if (!a || !b) return null; const [h1, m1] = a.split(":").map(Number), [h2, m2] = b.split(":").map(Number); return (h2 * 60 + m2) - (h1 * 60 + m1); };
+function toast(msg, ms = 2600) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), ms); }
+function pref(key, fallback) { try { const v = localStorage.getItem("az_" + key); return v === null ? fallback : JSON.parse(v); } catch (_) { return fallback; } }
+function setPref(key, v) { try { localStorage.setItem("az_" + key, JSON.stringify(v)); } catch (_) {} }
+
+const state = {
+  date: "", azkar: [], progress: { morning: {}, evening: {} }, doneAt: { morning: {}, evening: {} }, started: {},
+  history: [], settings: {}, engine: null,
+  view: "home", period: "morning", activeId: null, listening: false,
+  hints: {}, pos: -1,
+};
+
+// =====================================================================
+// Arabic helpers
+// =====================================================================
+const MARKS = /[ؐ-ًؚ-ٰٟۖ-ۭـ࣓-ࣿ]/g;
+function normalizeArabic(text) {
+  if (!text) return "";
+  return text.replace(MARKS, "").replace(/[أإآٱ]/g, "ا").replace(/ة/g, "ه").replace(/ى/g, "ي")
+    .replace(/ؤ/g, "و").replace(/ئ/g, "ي").replace(/[^؀-ۿ\s]/g, " ")
+    .replace(/[،؛؟۔]/g, " ").replace(/\s+/g, " ").trim();
+}
+const HAS_LETTER = /[ء-يٱ]/;
+
+// Meaning-changing slips worth knowing for each word (laḥn jalī), applied to any text.
+const LAHN_RULES = [
+  { key: "la", words: ["لا"], next: "اله", tip: "Stretch the alif of lā (madd, two counts or more). Clipped to a short la, the negation goes and \"there is no god\" turns into an affirmation." },
+  { key: "illa", words: ["الا"], tip: "illā needs the shadda on the lām (\"except\"). Said lightly as ilā it means \"to\"." },
+  { key: "akbar", words: ["اكبر"], tip: "Keep the opening hamza short: stretched into ā-kbar it becomes a question (\"Is Allah greater?\"). Don't stretch the bā into akbār either." },
+  { key: "astaghfiru", words: ["الله"], prev: "استغفر", tip: "Fatḥa on the final hā of Allāha — Allah is the One you ask. With a ḍamma (Allāhu) the grammar makes Allah the one seeking forgiveness." },
+  { key: "anta", words: ["انت"], tip: "Fatḥa on the tā: anta, \"You\" (to Allah). With a ḍamma, antu means \"I\"." },
+  { key: "khalaqtani", words: ["خلقتني"], tip: "Fatḥa on the tā: khalaqtanī, \"You created me\". With a ḍamma it says \"I created me\"." },
+  { key: "salli", words: ["صل"], tip: "Heavy ṣād with a shadda on the lām. With a light sīn it becomes salli, a different verb." },
+  { key: "qul", words: ["قل"], tip: "Qāf from the very back of the tongue. With a kāf, qul (\"say\") becomes kul (\"eat\")." },
+  { key: "samad", words: ["الصمد"], tip: "Heavy ṣād, never a thin sīn, and a clear qalqalah on the final dāl when you stop." },
+  { key: "ahad", words: ["احد"], tip: "Ḥā from the middle of the throat, not a soft hā; bounce the dāl (qalqalah) when you stop on it." },
+  { key: "audhu", contains: "عوذ", tip: "End on dhāl (tongue tip between the teeth), not zāy: a'ūzu means \"I am in need\", not \"I seek refuge\"." },
+  { key: "hamd", words: ["الحمد", "بحمده", "حمدا"], tip: "Ḥā from the mid-throat with breathy friction, not a plain hā: al-hamd means \"dying out\"." },
+  { key: "subhan", contains: "سبح", tip: "Ḥā from the mid-throat, not a hā; keep the sīn light, not a heavy ṣād." },
+  { key: "hasb", contains: "حسب", tip: "Ḥā from the mid-throat, not a hā." },
+  { key: "aliyy", words: ["العلي"], tip: "ʿAyn from the mid-throat, not a plain hamza: al-ʿaliyy, \"the Most High\"." },
+  { key: "adhim", contains: "عظ", tip: "Ẓā is heavy with the tongue tip between the teeth — never zāy or ḍād. Start with a real ʿayn." },
+  { key: "dad", contains: "ض", tip: "Ḍād is heavy, from the side of the tongue. Don't let it slide into dāl, zāy or ẓā." },
+  { key: "dhal", contains: "ذ", tip: "Dhāl is the tongue tip between the teeth — never zāy or dāl." },
+];
+function ruleMatches(rule, w, prev, next) {
+  if (rule.next && next !== rule.next) return false;
+  if (rule.prev && prev !== rule.prev) return false;
+  if (rule.contains) return w.includes(rule.contains);
+  const bare = w.length > 2 && (w[0] === "و" || w[0] === "ف") ? w.slice(1) : w;
+  return rule.words.includes(w) || rule.words.includes(bare);
+}
+
+// Tajweed: the server colours each letter (azkar_tajweed.py, checked against the King Fahd colour-tajweed muṣḥaf);
+// Qur'anic passages are the muṣḥaf's own glyphs (QCF v4 page fonts, colours inside the font), as in Talqin.
+const TJQ = [
+  { k: "silent", n: "Silent", s: "not pronounced", d: "Grey letters are written but not said: hamzat al-waṣl in the middle of your recitation, the lām of al- before a sun letter, a letter with the small round zero, and a nūn or tanwīn merged into the next letter." },
+  { k: "madd_small", n: "Natural madd", s: "2 counts", d: "A natural madd written small (the dagger alif, the small wāw or yāʾ): two counts, no more." },
+  { k: "madd_stop", n: "Madd at a stop", s: "2, 4 or 6", d: "A long vowel just before the letter you stop on (at the end, or at a pause mark): you choose 2, 4 or 6 counts — keep one length through." },
+  { k: "madd_hamza", n: "Madd before hamzah", s: "4–5 counts", d: "A madd followed by a hamzah — in the same word (muttaṣil) or the next (munfaṣil): 4 or 5 counts, by al-Shāṭibiyyah." },
+  { k: "madd_lazim", n: "Madd lāzim", s: "6 counts", d: "The necessary madd, before a shaddah or sukūn in the same word: always six counts." },
+  { k: "ghunnah", n: "Ghunnah", s: "2 counts in the nose", d: "Held in the nose for two counts: ikhfāʾ, idghām with ghunnah, iqlāb, ikhfāʾ shafawī, and nūn or mīm with shaddah." },
+  { k: "qalqalah", n: "Qalqalah", s: "a bounce", d: "Qāf, ṭāʾ, bāʾ, jīm or dāl with sukūn — or the one you stop on — gets a short bounce." },
+  { k: "tafkhim", n: "Tafkhīm", s: "heavy", d: "Said heavy, with a full mouth: the heavy letters (خ ص ض غ ط ق ظ), rāʾ when it is heavy, and the lām of Allāh after a fatḥah or ḍammah (or when you start with it)." },
+];
+let TJSEL = -1;
+const INK = { dark: "#f4ecdb", light: "#1d1a15" };   // = --qur in each theme
+const QF = {};
+let QBAD = false;
+function qcfOn() { return !QBAD && window.FontFace && window.CSS && CSS.supports && CSS.supports("font-palette", "normal"); }
+function qface(p) {
+  if (QF[p]) return QF[p];
+  const f = new FontFace("qcf" + p, `url(fonts/p${p}.woff2) format('woff2')`, { display: "block" });
+  document.fonts.add(f);
+  const st = document.createElement("style");
+  // the muṣḥaf font's own colours (palette 1 dark, 0 light; 4 and 3 without tajweed), its ink set to the page's text colour
+  const ink = (c, all) => (all ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 14, 15] : [0, 14]).map((i) => `${i} ${c}`).join(",");
+  st.textContent = `@font-palette-values --qd${p}{font-family:'qcf${p}';base-palette:1;override-colors:${ink(INK.dark)}}`
+    + `@font-palette-values --ql${p}{font-family:'qcf${p}';base-palette:0;override-colors:${ink(INK.light)}}`
+    + `@font-palette-values --qdp${p}{font-family:'qcf${p}';base-palette:4;override-colors:${ink(INK.dark, 1)}}`
+    + `@font-palette-values --qlp${p}{font-family:'qcf${p}';base-palette:3;override-colors:${ink(INK.light, 1)}}`
+    + `.qp${p}{font-family:'qcf${p}',var(--qfont);font-palette:--qd${p}}:root[data-theme="light"] .qp${p}{font-palette:--ql${p}}`
+    + `:root:not(.tj) .qp${p}{font-palette:--qdp${p}}:root:not(.tj)[data-theme="light"] .qp${p}{font-palette:--qlp${p}}`;
+  document.head.appendChild(st);
+  return (QF[p] = f.load());
+}
+function wordGroups(w) { return [...new Set((w.runs || []).map((r) => r[1]).filter(Boolean))]; }
+
+// Renders the dhikr; each word carries data-wi = its index among the words the listener counts.
+function renderSegments(container, z) {
+  container.innerHTML = "";
+  const segs = z.segments || [];
+  const flat = [];
+  segs.forEach((sg) => { if (sg.t === "text") sg.words.forEach((w) => flat.push(w)); else sg.verses.forEach((v) => v.words.forEach((w) => flat.push(w))); });
+  const norms = flat.map((w) => normalizeArabic(w.plain));
+  const found = new Map();
+  const useQ = qcfOn() && segs.some((sg) => sg.t === "quran" && sg.verses.every((v) => v.words.every((w) => w.g)));
+  const pages = new Set();
+  let wi = 0;
+  const wordSpan = (w, asGlyph) => {
+    const i = wi++;
+    const span = el("span", "w");
+    span.dataset.wi = i;
+    span.dataset.g = wordGroups(w).join(" ");
+    if (asGlyph && w.g) {
+      span.classList.add("qg", "qp" + w.p);
+      span.textContent = w.g;
+      pages.add(w.p);
+    } else {
+      (w.runs || [[w.plain, ""]]).forEach(([t, g]) => { if (g) span.append(el("span", "g-" + g, t)); else span.append(document.createTextNode(t)); });
+    }
+    const rule = LAHN_RULES.find((r) => ruleMatches(r, norms[i], norms[i - 1], norms[i + 1]));
+    const tips = [...(w.rules || [])];
+    if (rule) {
+      span.classList.add("lahn");
+      span.dataset.rule = rule.key;
+      tips.push("Watch: " + rule.tip);
+      if (!found.has(rule.key)) found.set(rule.key, { rule, words: [] });
+      const label = rule.key === "la" ? w.plain + " " + (flat[i + 1] ? flat[i + 1].plain : "") : w.plain;
+      if (!found.get(rule.key).words.includes(label)) found.get(rule.key).words.push(label);
+    }
+    if (tips.length) span.title = tips.join("\n");
+    return span;
+  };
+  segs.forEach((sg) => {
+    const box = el("span", "seg" + (sg.bism ? " bism" : ""));
+    if (sg.t === "text") {
+      sg.words.forEach((w, k) => { if (k) box.append(" "); box.append(wordSpan(w, false)); });
+    } else {
+      const glyphs = useQ && sg.verses.every((v) => v.words.every((w) => w.g));
+      sg.verses.forEach((v, vi) => {
+        v.words.forEach((w, k) => { if (k || vi) box.append(" "); box.append(wordSpan(w, glyphs)); });
+        if (glyphs && v.end && v.end.g && !sg.bism) {
+          const e = el("span", "qend qp" + v.end.p, v.end.g); pages.add(v.end.p); e.title = `Āyah ${v.n}`;
+          box.append(" ", e);
+        } else if (!sg.bism) box.append(" ", el("span", "faint", "۝"));
+      });
+    }
+    container.append(box);
+  });
+  if (pages.size) Promise.all([...pages].map(qface)).catch(() => {
+    if (QBAD) return; QBAD = true; for (const k in QF) delete QF[k];
+    toast("The muṣḥaf's letters couldn't load — showing the plain text."); renderSession();
+  });
+  return [...found.values()];
+}
+
+function renderLegend() {
+  const box = $("legend"), desc = $("legendDesc");
+  box.innerHTML = ""; desc.textContent = "";
+  const words = [...document.querySelectorAll("#dArabic .w")];
+  TJQ.forEach((x, i) => {
+    const n = words.filter((w) => (w.dataset.g || "").split(" ").includes(x.k)).length;
+    const chip = el("i", (i === TJSEL ? "on" : "") + (n ? "" : " none"));
+    const dot = el("em"); dot.style.background = `var(--g-${x.k})`;
+    chip.append(dot, el("b", null, x.n), el("small", null, x.s));
+    chip.title = x.d;
+    chip.onclick = () => { TJSEL = TJSEL === i ? -1 : i; renderLegend(); };
+    box.append(chip);
+  });
+  words.forEach((w) => w.classList.toggle("tjhit", TJSEL >= 0 && (w.dataset.g || "").split(" ").includes(TJQ[TJSEL].k)));
+  if (TJSEL >= 0) {
+    const x = TJQ[TJSEL], n = words.filter((w) => w.classList.contains("tjhit")).length;
+    desc.textContent = `${x.d} ${n ? `${n} word${n === 1 ? "" : "s"} here — outlined.` : "Not in this dhikr."} Hover any word for the rules in it.`;
+  }
+}
+
+// =====================================================================
+// Prayer times (offline)
+// =====================================================================
+const rad = (d) => d * Math.PI / 180, deg = (r) => r * 180 / Math.PI, fixH = (h) => ((h % 24) + 24) % 24;
+function sunPos(jd) {
+  const D = jd - 2451545.0, g = rad((357.529 + 0.98560028 * D) % 360), q = (280.459 + 0.98564736 * D) % 360;
+  const L = rad((q + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) % 360), e = rad(23.439 - 0.00000036 * D);
+  const RA = deg(Math.atan2(Math.cos(e) * Math.sin(L), Math.cos(L))) / 15;
+  let eqt = q / 15 - fixH(RA); if (eqt > 12) eqt -= 24; if (eqt < -12) eqt += 24;
+  return { decl: Math.asin(Math.sin(e) * Math.sin(L)), eqt };
+}
+function prayerTimes(day, s) {
+  const y = day.getFullYear(), m = day.getMonth() + 1, d = day.getDate();
+  const Y = m <= 2 ? y - 1 : y, M = m <= 2 ? m + 12 : m, A = Math.floor(Y / 100), B = 2 - A + Math.floor(A / 4);
+  const lng = Number(s.lng) || 0, lat = rad(Number(s.lat) || 0);
+  const jd0 = Math.floor(365.25 * (Y + 4716)) + Math.floor(30.6001 * (M + 1)) + d + B - 1524.5 - lng / 360;
+  const tz = -new Date(y, m - 1, d, 12).getTimezoneOffset() / 60;
+  const mid = (t) => fixH(12 - sunPos(jd0 + t / 24).eqt);
+  const at = (angle, t, before) => {
+    const { decl } = sunPos(jd0 + t / 24);
+    const v = (-Math.sin(rad(angle)) - Math.sin(decl) * Math.sin(lat)) / (Math.cos(decl) * Math.cos(lat));
+    const h = deg(Math.acos(Math.max(-1, Math.min(1, v)))) / 15;
+    return mid(t) + (before ? -h : h);
+  };
+  const asr = (f, t) => { const { decl } = sunPos(jd0 + t / 24); return at(-deg(Math.atan(1 / (f + Math.tan(Math.abs(lat - decl))))), t, false); };
+  let t = { fajr: 5, sunrise: 6, dhuhr: 12, asr: 13, maghrib: 18, isha: 19.5 };
+  for (let i = 0; i < 2; i++) t = { fajr: at(Number(s.fajr_angle) || 15, t.fajr, true), sunrise: at(0.833, t.sunrise, true), dhuhr: mid(t.dhuhr), asr: asr(Number(s.asr_factor) || 1, t.asr), maghrib: at(0.833, t.maghrib, false), isha: at(Number(s.isha_angle) || 15, t.isha, false) };
+  const out = {};
+  for (const [k, v] of Object.entries(t)) { const dt = new Date(y, m - 1, d); dt.setTime(dt.getTime() + (v + tz - lng / 15) * 3600000); out[k] = dt; }
+  return out;
+}
+const currentPeriod = (now = new Date()) => { const p = prayerTimes(now, state.settings); return now >= p.fajr && now < p.asr ? "morning" : now >= p.asr && now < p.isha ? "evening" : "sleep"; };
+
+// =====================================================================
+// Sound (one shared AudioContext)
+// =====================================================================
+let actx = null;
+function tone(freqs, dur, vol = 0.06) {
+  if (!pref("sound", true)) return;
+  try {
+    if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+    if (actx.state === "suspended") actx.resume();
+    const t0 = actx.currentTime;
+    freqs.forEach((f, i) => {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = "sine"; o.frequency.value = f;
+      const s = t0 + i * 0.12;
+      g.gain.setValueAtTime(0.0001, s); g.gain.exponentialRampToValueAtTime(vol, s + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, s + dur);
+      o.connect(g); g.connect(actx.destination); o.start(s); o.stop(s + dur + 0.02);
+    });
+  } catch (_) {}
+}
+const tick = () => tone([700], 0.07, 0.035);
+const chime = () => tone([660, 880], 0.35);
+const finale = () => tone([523, 659, 784], 0.6, 0.05);
+
+// =====================================================================
+// Data
+// =====================================================================
+const itemsOf = (period) => state.azkar.filter((z) => z.period === period || (z.period === "both" && period !== "sleep"));
+const PERIOD_NAME = { morning: "Morning adhkar", evening: "Evening adhkar", sleep: "Before sleep" };
+const countOf = (id, period = state.period) => (state.progress[period] || {})[id] || 0;
+const isDone = (z, period = state.period) => countOf(z.id, period) >= z.target;
+const active = () => state.azkar.find((z) => z.id === state.activeId) || null;
+
+async function fetchState() {
+  const d = await (await fetch("/api/state")).json();
+  Object.assign(state, { date: d.date, azkar: d.azkar, progress: d.progress, doneAt: d.done_at || { morning: {}, evening: {} },
+    started: d.started || {}, history: d.history || [], settings: d.settings || {}, engine: d.engine });
+  $("dateLabel").textContent = new Date(d.date + "T12:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+}
+
+const pending = new Map(); let saveT = null;
+function queueSave(period, id, count) { pending.set(period + "|" + id, { period, id, count }); clearTimeout(saveT); saveT = setTimeout(flushSaves, 400); }
+function flushSaves(beacon = false) {
+  clearTimeout(saveT);
+  if (!pending.size) return;
+  const body = JSON.stringify({ items: [...pending.values()] }); pending.clear();
+  if (beacon && navigator.sendBeacon) navigator.sendBeacon("/api/progress", body);
+  else fetch("/api/progress", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => {});
+}
+addEventListener("pagehide", () => flushSaves(true));
+document.addEventListener("visibilitychange", () => { if (document.hidden) flushSaves(true); });
+
+function nowHM() { return new Date().toTimeString().slice(0, 5); }
+const startOf = (per) => [state.started[per], ...Object.values(state.doneAt[per] || {})].filter(Boolean).sort()[0] || null;
+
+function bump(step, source) {
+  const z = active(); if (!z) return;
+  const cur = countOf(z.id), next = Math.max(0, Math.min(z.target, cur + step));
+  if (next === cur) return;
+  state.progress[state.period][z.id] = next;
+  if (next > 0 && !state.started[state.period]) state.started[state.period] = nowHM();
+  queueSave(state.period, z.id, next);
+  const completed = step > 0 && next === z.target;
+  if (completed) state.doneAt[state.period][z.id] = nowHM(); else if (next < z.target) delete state.doneAt[state.period][z.id];
+  if (step > 0) (completed ? chime : tick)();
+  renderCounter(true); renderSegs(); renderDrawer();
+  if (completed) {
+    const id = z.id;
+    setTimeout(() => { if (state.activeId === id && state.view === "session") advance(); }, 750);
+  }
+}
+
+function advance() {
+  const list = itemsOf(state.period);
+  const idx = list.findIndex((z) => z.id === state.activeId);
+  for (let k = 1; k <= list.length; k++) {
+    const c = list[(idx + k) % list.length];
+    if (!isDone(c)) { setActive(c.id); return; }
+  }
+  showSummary();
+}
+function move(delta) {
+  const list = itemsOf(state.period);
+  const idx = list.findIndex((z) => z.id === state.activeId);
+  setActive(list[(idx + delta + list.length) % list.length].id);
+}
+function setActive(id) {
+  state.activeId = id; state.pos = -1;
+  setPref("active_" + state.period, id);
+  renderSession();
+}
+
+// =====================================================================
+// Views
+// =====================================================================
+function show(view) {
+  state.view = view;
+  ["home", "session", "summary"].forEach((v) => $(v).classList.toggle("hidden", v !== view));
+  if (view !== "session" && state.listening) stopListening();
+  holdWake(view === "session");
+  window.scrollTo(0, 0);
+}
+
+function renderTimes() {
+  const p = prayerTimes(new Date(), state.settings), now = new Date(), box = $("times");
+  box.innerHTML = "";
+  const order = [["Fajr", p.fajr], ["Sunrise", p.sunrise], ["Dhuhr", p.dhuhr], ["ʿAṣr", p.asr], ["Maghrib", p.maghrib], ["ʿIshāʾ", p.isha]];
+  let nextIdx = order.findIndex(([, t]) => t > now);
+  order.forEach(([n, t], i) => { const s = el("span", i === nextIdx ? "now" : ""); s.append(n + " ", el("b", null, fmtTime(t))); box.appendChild(s); });
+  box.title = `${state.settings.place || "Your location"} — computed on this phone (Settings)`;
+}
+
+function renderHome() {
+  renderTimes();
+  const cur = currentPeriod(), p = prayerTimes(new Date(), state.settings);
+  const cards = $("periodCards"); cards.innerHTML = "";
+  [["morning", "Morning", "أَذْكَارُ ٱلصَّبَاحِ", `From Fajr ${fmtTime(p.fajr)} · sunrise ${fmtTime(p.sunrise)}`],
+   ["evening", "Evening", "أَذْكَارُ ٱلْمَسَاءِ", `From ʿAṣr ${fmtTime(p.asr)} · Maghrib ${fmtTime(p.maghrib)}`],
+   ["sleep", "Before sleep", "أَذْكَارُ ٱلنَّوْمِ", "On going to bed"]].forEach(([per, name, ar, win]) => {
+    const list = itemsOf(per), done = list.filter((z) => isDone(z, per)).length, any = list.some((z) => countOf(z.id, per) > 0);
+    const c = el("div", "pcard " + per + (per === cur ? " current" : ""));
+    const hd = el("div", "hd"); const left = el("div");
+    left.append(el("h2", null, name), el("div", "win", win));
+    hd.append(left);
+    if (done === list.length) hd.append(el("span", "badge done", "✓ Complete"));
+    else if (per === cur) hd.append(el("span", "badge", "Now"));
+    c.append(hd, el("div", "arh", ar));
+    const prog = el("div", "prog"), bar = el("div", "bar"), fill = el("i"); fill.style.width = (100 * done / list.length) + "%"; bar.append(fill);
+    prog.append(bar, el("span", null, `${done} / ${list.length}`)); c.append(prog);
+    const act = el("div", "act");
+    const b = el("button", per === cur && done < list.length ? "pri" : "", done === list.length ? "Review" : any ? "Continue" : "Begin");
+    b.onclick = () => beginSession(per);
+    act.append(b);
+    const fin = Object.values(state.doneAt[per] || {}).sort();
+    const st = startOf(per);
+    if (st) act.append(el("span", "meta", done === list.length && fin.length ? `${hm12(st)} – ${hm12(fin[fin.length - 1])} (${minsBetween(st, fin[fin.length - 1])} min)` : `started ${hm12(st)}`));
+    c.append(act);
+    cards.append(c);
+  });
+  // week
+  const wk = $("week"); wk.innerHTML = "";
+  const byDate = Object.fromEntries(state.history.map((h) => [h.date, h]));
+  const todayM = itemsOf("morning"), todayE = itemsOf("evening");
+  const todayS = itemsOf("sleep");
+  byDate[state.date] = { morning: [todayM.filter((z) => isDone(z, "morning")).length, todayM.length], evening: [todayE.filter((z) => isDone(z, "evening")).length, todayE.length], sleep: [todayS.filter((z) => isDone(z, "sleep")).length, todayS.length] };
+  for (let i = 6; i >= 0; i--) {
+    const d = new Date(state.date + "T12:00"); d.setDate(d.getDate() - i);
+    const key = d.toISOString().slice(0, 10), h = byDate[key];
+    const box = el("div", "day" + (i === 0 ? " today" : ""));
+    box.append(el("b", null, i === 0 ? "Today" : d.toLocaleDateString(undefined, { weekday: "short" })));
+    const dots = el("div", "dots");
+    ["morning", "evening", "sleep"].forEach((per) => {
+      const dot = el("i"); const v = h && h[per];
+      if (v && v[1] && v[0] >= v[1]) dot.className = "full"; else if (v && v[0] > 0) dot.className = "part";
+      dot.title = `${PERIOD_NAME[per]}: ${v ? v[0] + "/" + v[1] : "—"}`;
+      dots.append(dot);
+    });
+    box.append(dots); wk.append(box);
+  }
+}
+
+function beginSession(period) {
+  state.period = period;
+  const list = itemsOf(period);
+  const saved = pref("active_" + period, null);
+  const first = list.find((z) => !isDone(z));
+  state.activeId = (saved && list.some((z) => z.id === saved && !isDone(z))) ? saved : (first || list[0]).id;
+  show("session");
+  renderSession();
+  if (pref("automic", true) && first) startListening();
+}
+
+function renderSegs() {
+  const list = itemsOf(state.period), box = $("segs"); box.innerHTML = "";
+  list.forEach((z) => {
+    const s = el("i"); const c = countOf(z.id);
+    if (z.id === state.activeId) s.className = "cur"; else if (c >= z.target) s.className = "done"; else if (c > 0) { s.className = "part"; s.style.setProperty("--p", Math.round(100 * c / z.target) + "%"); }
+    s.title = `${z.title} — ${c}/${z.target}`;
+    s.onclick = () => setActive(z.id);
+    box.append(s);
+  });
+  const done = list.filter((z) => isDone(z)).length;
+  $("sCount").textContent = `${done} of ${list.length} done`;
+}
+
+const CIRC = 2 * Math.PI * 82;
+function renderCounter(bumped = false) {
+  const z = active(); if (!z) return;
+  const c = countOf(z.id), ring = $("ring");
+  $("rN").textContent = c;
+  $("rOf").textContent = z.target === 1 ? (c ? "recited" : z.pointer ? "tap when done" : "recite once") : `of ${z.target}`;
+  $("ringFg").style.strokeDashoffset = (CIRC * (1 - Math.min(1, c / z.target))).toFixed(2);
+  ring.classList.toggle("done", c >= z.target);
+  if (bumped) { ring.classList.remove("bump"); void ring.offsetWidth; ring.classList.add("bump"); }
+  const marks = $("ringMarks"); marks.innerHTML = "";
+  if (z.target >= 33) [1 / 3, 2 / 3].forEach((f) => {
+    const a = f * 2 * Math.PI, x1 = 95 + 77 * Math.cos(a), y1 = 95 + 77 * Math.sin(a), x2 = 95 + 87 * Math.cos(a), y2 = 95 + 87 * Math.sin(a);
+    const l = document.createElementNS("http://www.w3.org/2000/svg", "line");
+    l.setAttribute("x1", x1); l.setAttribute("y1", y1); l.setAttribute("x2", x2); l.setAttribute("y2", y2); l.setAttribute("class", "mk"); marks.append(l);
+  });
+  const beads = $("beads"); beads.innerHTML = "";
+  if (z.target > 1 && z.target <= 10) for (let i = 0; i < z.target; i++) beads.append(el("i", i < c ? "on" : ""));
+}
+
+function renderWords() {
+  const pos = state.pos;
+  document.querySelectorAll("#dArabic .w").forEach((w) => w.classList.toggle("heard", pos >= 0 && Number(w.dataset.wi) <= pos));
+}
+
+function renderSlips() {
+  const z = active(); if (!z) return;
+  const hints = (pref("hints", true) && state.hints[z.id]) || [];
+  document.querySelectorAll("#dArabic .w.slip").forEach((w) => w.classList.remove("slip"));
+  const panel = $("slipPanel");
+  panel.classList.toggle("hidden", hints.length === 0);
+  if (!hints.length) return;
+  $("slipSum").textContent = `The listener heard ${hints.length === 1 ? "a possible slip" : hints.length + " possible slips"}`;
+  const list = $("slipList"); list.innerHTML = "";
+  hints.forEach((h) => {
+    const w = document.querySelector(`#dArabic .w[data-wi="${h.wi}"]`);
+    if (w) { w.classList.add("slip"); w.title = h.what; }
+    const it = el("div", "item");
+    it.append(el("div", "arw", w ? w.textContent : h.word), el("div", "en", `${h.what} — in ${h.times} of your last ${h.of} recitation${h.of > 1 ? "s" : ""}. Listen for it on the next one.`));
+    list.append(it);
+  });
+  list.append(el("div", "disc", "From an automatic listener; it can be wrong. Confirm with your teacher."));
+}
+
+function renderSession() {
+  const z = active(); if (!z) return;
+  $("sTitle").textContent = PERIOD_NAME[state.period];
+  $("pointerHint").classList.toggle("hidden", !z.pointer);
+  $("dTitle").textContent = z.title;
+  $("dPeriod").textContent = z.target === 1 ? "once" : `${z.target}×`;
+  const gr = z.grade || {}, gb = $("dGrade");
+  const GL = { sahih: ["✓ ṣaḥīḥ", "g-ok"], hasan: ["✓ ḥasan", "g-ok"], weak: ["⚠ weak", "g-weak"], disputed: ["⚖ graded differently", "g-disp"], unknown: ["? not graded", "g-unk"] };
+  if (GL[gr.level]) { gb.textContent = GL[gr.level][0]; gb.className = "tag " + GL[gr.level][1]; } else gb.className = "tag hidden";
+  if (renderSession.zid !== z.id) { TJSEL = -1; renderSession.zid = z.id; }
+  const found = renderSegments($("dArabic"), z);
+  renderLegend();
+  const tr = $("dTrans"); tr.innerHTML = "";
+  let hk = false;
+  if (pref("trans", true)) {
+    if (z.translation) tr.append(el("div", null, z.translation));
+    let bism = "";                         // the basmalah's meaning opens the sūrah it belongs to
+    (z.segments || []).filter((sg) => sg.t === "quran").forEach((sg) => {
+      if (sg.bism) { bism = sg.verses.map((v) => v.tr).join(" "); return; }
+      const p = el("div");
+      if (bism) { p.append(el("div", "bm", bism)); bism = ""; }
+      sg.verses.forEach((v) => { if (!v.tr) return; hk = true; p.append(el("span", "vn", `(${v.n})`), document.createTextNode(v.tr + " ")); });
+      if (p.childNodes.length) tr.append(p);
+    });
+    if (bism) tr.append(el("div", null, bism));
+  }
+  $("dTrLabel").textContent = hk ? "Qur'an translation: Al-Hilali & Khan (as in Talqin)" : "";
+  $("dVirtue").textContent = z.virtue ? "✦ " + z.virtue : "";
+  $("dSource").textContent = z.source ? `Source: ${z.source}` : "";
+  $("dGradeText").textContent = gr.text || "";
+  $("dNote").textContent = z.note || ""; $("dNote").classList.toggle("hidden", !z.note);
+  const wp = $("watchPanel"), wl = $("watchList");
+  wp.classList.toggle("hidden", found.length === 0);
+  $("watchSum").textContent = `Watch for — ${found.length} meaning-changing slip${found.length === 1 ? "" : "s"} in this dhikr`;
+  wl.innerHTML = "";
+  found.forEach(({ rule, words }) => {
+    const it = el("div", "item");
+    it.append(el("div", "arw", words.slice(0, 4).join("   ·   ")), el("div", "en", rule.tip));
+    it.onmouseenter = () => document.querySelectorAll(`#dArabic .w[data-rule="${rule.key}"]`).forEach((w) => w.classList.add("flash"));
+    it.onmouseleave = () => document.querySelectorAll("#dArabic .w.flash").forEach((w) => w.classList.remove("flash"));
+    wl.append(it);
+  });
+  const list = itemsOf(state.period), idx = list.findIndex((x) => x.id === z.id);
+  const nxt = list.slice(idx + 1).concat(list.slice(0, idx)).find((x) => !isDone(x) && x.id !== z.id);
+  $("nextUp").textContent = nxt ? `Next: ${nxt.title}${nxt.target > 1 ? " · " + nxt.target + "×" : ""}` : "";
+  if (state.listening && !z.voice) $("micStatus").textContent = z.pointer ? "Reminder only — tap when you've recited it" : "The listener can't follow this one — tap to count";
+  renderCounter(); renderSegs(); renderWords(); renderSlips(); renderDrawer();
+}
+
+function renderDrawer() {
+  const list = itemsOf(state.period), box = $("dlist"); box.innerHTML = "";
+  $("drawerTitle").textContent = PERIOD_NAME[state.period];
+  const side = $("slist"); side.innerHTML = "";
+  list.forEach((z, i) => {
+    const c = countOf(z.id), b = el("button", "ditem" + (z.id === state.activeId ? " cur" : "") + (c >= z.target ? " done" : ""));
+    const t = el("span", "t", `${i + 1}. ${z.title}`);
+    const lv = (z.grade || {}).level;
+    if (lv === "weak") t.append(el("span", "gw", "  ⚠")); else if (lv === "disputed") t.append(el("span", "gd", "  ⚖"));
+    b.append(t, el("span", "c", (c >= z.target ? "✓ " : "") + `${c}/${z.target}`));
+    b.onclick = () => { setActive(z.id); closeDrawer(); };
+    box.append(b);
+    const b2 = b.cloneNode(true); b2.onclick = () => setActive(z.id); side.append(b2);
+  });
+  const cur = side.querySelector(".cur");
+  if (cur) {                                   // keep the current item in view inside the list (never scroll the page)
+    const top = cur.offsetTop - side.offsetTop, bottom = top + cur.offsetHeight;
+    if (top < side.scrollTop) side.scrollTop = top - 8;
+    else if (bottom > side.scrollTop + side.clientHeight) side.scrollTop = bottom - side.clientHeight + 8;
+  }
+}
+const openDrawer = () => { renderDrawer(); $("drawer").classList.add("open"); $("scrim").classList.add("on"); };
+const closeDrawer = () => { $("drawer").classList.remove("open"); $("scrim").classList.remove("on"); };
+
+function showSummary() {
+  const per = state.period, list = itemsOf(per), done = list.filter((z) => isDone(z));
+  const fin = Object.values(state.doneAt[per] || {}).sort(), st = startOf(per);
+  $("sumTitle").textContent = done.length === list.length ? `${PERIOD_NAME[per]} — complete` : `${done.length} of ${list.length} done`;
+  const stats = $("sumStats"); stats.innerHTML = "";
+  const stat = (v, l) => { const d = el("div"); d.append(el("b", null, v), document.createTextNode(l)); stats.append(d); };
+  stat(`${done.length}/${list.length}`, "adhkar");
+  if (st && fin.length) { stat(`${minsBetween(st, fin[fin.length - 1])} min`, `${hm12(st)} – ${hm12(fin[fin.length - 1])}`); }
+  const left = $("sumLeft"); left.innerHTML = "";
+  const rest = list.filter((z) => !isDone(z));
+  if (rest.length) {
+    left.append(el("div", "section-h", "Not finished"));
+    rest.forEach((z) => { const b = el("button", "ditem"); b.append(el("span", "t", z.title), el("span", "c", `${countOf(z.id)}/${z.target}`)); b.onclick = () => { show("session"); setActive(z.id); }; left.append(b); });
+  }
+  if (done.length === list.length) finale();
+  if (state.listening) stopListening();
+  show("summary");
+}
+
+// =====================================================================
+// Listening — local (Talqin model) or browser (Chrome speech)
+// =====================================================================
+let wakeLock = null;
+async function holdWake(on) {
+  try {
+    if (on && "wakeLock" in navigator && !wakeLock && document.visibilityState === "visible") {
+      wakeLock = await navigator.wakeLock.request("screen");
+      wakeLock.addEventListener("release", () => { wakeLock = null; });
+    }
+    if (!on && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+  } catch (_) { wakeLock = null; }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible" && state.view === "session") holdWake(true); });
+function setMicUi(on, status) {
+  state.listening = on;
+  $("btnMic").classList.toggle("on", on);
+  $("micLabel").textContent = on ? "Listening — stop" : "Start listening";
+  if (status !== undefined) $("micStatus").textContent = status;
+  if (!on) { $("lvl").style.width = "0%"; $("heard").textContent = ""; state.pos = -1; renderWords(); }
+}
+function startListening() { (state.settings.engine === "browser" ? startBrowser : startLocal)(); }
+function stopListening() { local ? stopLocal() : stopBrowser(); }
+
+function renderEngineDot() {
+  const d = $("engineDot"), e = state.engine || {};
+  d.className = e.ready ? "ok" : e.error ? "err" : "wait";
+  d.querySelector("span").textContent = state.settings.engine === "browser" ? "Chrome speech" : e.ready ? "listener ready" : e.error ? "listener off" : "listener loading";
+  d.title = e.error ? "Listener: " + e.error : "The listener, on this phone";
+  const n = $("engNote"); if (n) n.textContent = e.error ? "Listener: " + e.error : (e.note || "");
+}
+async function pollEngine() {
+  try { state.engine = await (await fetch("/api/engine")).json(); } catch (_) {}
+  renderEngineDot();
+  if (!state.engine.ready && !state.engine.error) setTimeout(pollEngine, 1000);
+}
+
+// ---- local ----
+const WORKLET = `class Tap extends AudioWorkletProcessor{process(i){const c=i[0]&&i[0][0];if(c)this.port.postMessage(c.slice(0));return true}}registerProcessor("tap",Tap);`;
+class Downsampler {
+  constructor(rate) { this.r = rate / 16000; this.buf = []; this.pos = 0; }
+  push(chunk) {
+    for (let i = 0; i < chunk.length; i++) this.buf.push(chunk[i]);
+    const out = [];
+    while (this.pos + this.r <= this.buf.length) {
+      const a = Math.floor(this.pos), b = Math.max(a + 1, Math.floor(this.pos + this.r));
+      let s = 0; for (let k = a; k < b; k++) s += this.buf[k];
+      out.push(s / (b - a)); this.pos += this.r;
+    }
+    const drop = Math.floor(this.pos); if (drop > 0) { this.buf.splice(0, drop); this.pos -= drop; }
+    return out;
+  }
+}
+let local = null;
+
+async function fillMics(sel) {
+  try {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "audioinput");
+    const saved = pref("mic", "");
+    sel.innerHTML = ""; sel.append(new Option("Default", ""));
+    devs.forEach((d) => sel.append(new Option(d.label || "Microphone", d.deviceId)));
+    sel.value = devs.some((d) => d.deviceId === saved) ? saved : "";
+  } catch (_) {}
+}
+
+async function startLocal() {
+  setMicUi(false, "Starting…");
+  for (let i = 0; i < 1800 && !(state.engine && state.engine.ready); i++) {
+    if (state.engine && state.engine.error) break;
+    $("micStatus").textContent = (state.engine && state.engine.note) || "Loading the listener…";
+    await new Promise((r) => setTimeout(r, 1000));
+    try { state.engine = await (await fetch("/api/engine")).json(); } catch (_) {}
+  }
+  renderEngineDot();
+  if (!state.engine || !state.engine.ready) { setMicUi(false, "Local listener unavailable — see Settings, or tap to count"); return; }
+  const r = await (await fetch("/api/listen/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tolerance: Number(state.settings.tolerance) || 0.3 }) })).json();
+  if (!r.ok) { setMicUi(false, "Listener didn't start"); return; }
+  let media;
+  try {
+    const mic = pref("mic", "");
+    media = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: mic ? { exact: mic } : undefined, echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 } });
+  } catch (_) { setMicUi(false, "Microphone permission denied"); return; }
+  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" })));
+  const src = ctx.createMediaStreamSource(media), node = new AudioWorkletNode(ctx, "tap"), mute = ctx.createGain();
+  mute.gain.value = 0; src.connect(node); node.connect(mute); mute.connect(ctx.destination);
+  const ds = new Downsampler(ctx.sampleRate);
+  local = { ctx, media, pending: [], inflight: false, level: 0, timer: null };
+  node.port.onmessage = (e) => {
+    if (!local) return;
+    const out = ds.push(e.data);
+    let pk = 0; for (let i = 0; i < e.data.length; i++) pk = Math.max(pk, Math.abs(e.data[i]));
+    local.level = Math.max(pk, local.level * 0.85);
+    if (out.length) local.pending.push(Float32Array.from(out));
+  };
+  local.timer = setInterval(sendLocal, 250);
+  const label = media.getAudioTracks()[0] && media.getAudioTracks()[0].label;
+  setMicUi(true, label ? `Local listener · ${label.replace(/\s*\(.*\)$/, "")}` : "Local listener");
+  const z = active(); if (z && !z.voice) $("micStatus").textContent = "The listener can't follow this one — tap to count";
+}
+
+async function sendLocal(final = false) {
+  if (!local || (local.inflight && !final)) return;
+  $("lvl").style.width = Math.min(100, Math.round(local.level * 160)) + "%";
+  const n = local.pending.reduce((a, c) => a + c.length, 0), buf = new Float32Array(n);
+  let o = 0; local.pending.forEach((c) => { buf.set(c, o); o += c.length; }); local.pending = [];
+  const z = active();
+  local.inflight = true;
+  try {
+    const res = await (await fetch(`/api/listen/audio?id=${encodeURIComponent(z ? z.id : "")}`, { method: "POST", headers: { "Content-Type": "application/octet-stream" }, body: buf.buffer })).json();
+    onHeard(res, z);
+  } catch (_) {} finally { if (local) local.inflight = false; }
+}
+
+function onHeard(res, z) {
+  if (!res || !res.ok || !z) return;
+  if (res.heard !== undefined) $("heard").textContent = res.heard;
+  if (z.id !== state.activeId) return;
+  if (res.hints) { state.hints[z.id] = res.hints; renderSlips(); }
+  if (typeof res.pos === "number" && res.pos !== state.pos) { state.pos = res.pos; renderWords(); }
+  if (res.gained > 0) { state.pos = -1; renderWords(); bump(res.gained, res.heard); }
+}
+
+async function stopLocal() {
+  if (!local) { setMicUi(false, ""); return; }
+  const l = local; clearInterval(l.timer);
+  await sendLocal(true);
+  local = null;
+  try { l.media.getTracks().forEach((t) => t.stop()); } catch (_) {}
+  try { await l.ctx.close(); } catch (_) {}
+  const z = active();
+  try { onHeard(await (await fetch("/api/listen/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json(), z); } catch (_) {}
+  setMicUi(false, "");
+}
+
+// ---- browser fallback (Chrome speech; phrase matching) ----
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, recRestart = false, segCounted = [];
+const speechTokens = (t) => normalizeArabic(t).replace(/(^| )(و|ف) (?=\S)/g, "$1$2").split(" ").filter(Boolean);
+function lev(a, b) { const dp = Array.from({ length: b.length + 1 }, (_, i) => i); for (let i = 1; i <= a.length; i++) { let p = dp[0]; dp[0] = i; for (let j = 1; j <= b.length; j++) { const t = dp[j]; dp[j] = Math.min(dp[j] + 1, dp[j - 1] + 1, p + (a[i - 1] === b[j - 1] ? 0 : 1)); p = t; } } return dp[b.length]; }
+function wm(h, e) { if (h === e) return true; const L = Math.max(h.length, e.length); if (Math.min(h.length, e.length) <= 3) return L <= 4 && h.length > 2 && h[0] === e[0] && lev(h, e) <= 1; return 1 - lev(h, e) / L >= 0.75; }
+function countSeq(T, P) { const m = P.length; if (!m) return 0; const need = m <= 2 ? m : Math.ceil(m * 0.7); let n = 0, i = 0; while (i < T.length) { let k = i, got = 0, here = false; for (let j = 0; j < m && k < T.length; j++) { if (wm(T[k], P[j])) { if (k === i) here = true; got++; k++; } else if (got > 0 && k + 1 < T.length && wm(T[k + 1], P[j])) { got++; k += 2; } } if (here && got >= need) { n++; i = k; } else i++; } return n; }
+function phraseHits(txt, z) {
+  const full = speechTokens(z.arabic), T = speechTokens(txt);
+  let best = 0;
+  for (const p of (z.match_phrases && z.match_phrases.length ? z.match_phrases : [z.arabic])) {
+    const P = speechTokens(p); if (!P.length) continue;
+    best = Math.max(best, Math.floor(countSeq(T, P) / Math.max(1, countSeq(full, P))));
+  }
+  return best;
+}
+function startBrowser() {
+  if (!SR) { setMicUi(false, "This browser has no speech recognition — use the local listener"); return; }
+  rec = new SR(); rec.lang = "ar-SA"; rec.continuous = true; rec.interimResults = true; recRestart = true;
+  rec.onstart = () => { segCounted = []; setMicUi(true, "Chrome speech (fallback)"); };
+  rec.onresult = (ev) => {
+    const z = active(); if (!z) return; let gained = 0, last = "";
+    for (let i = ev.resultIndex; i < ev.results.length; i++) { const t = ev.results[i][0].transcript; last = t; const h = phraseHits(t, z); if (h > (segCounted[i] || 0)) { gained += h - (segCounted[i] || 0); segCounted[i] = h; } }
+    $("heard").textContent = last;
+    if (gained) bump(gained, last);
+  };
+  rec.onerror = (e) => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { recRestart = false; setMicUi(false, "Microphone permission denied"); } };
+  rec.onend = () => { if (recRestart) setTimeout(() => { try { rec.start(); } catch (_) {} }, 150); else setMicUi(false, ""); };
+  rec.start();
+}
+function stopBrowser() { recRestart = false; if (rec) try { rec.stop(); } catch (_) {} setMicUi(false, ""); }
+
+// =====================================================================
+// Settings & custom adhkar
+// =====================================================================
+function openSettings() {
+  const s = state.settings;
+  $("sEngine").value = s.engine || "local"; $("sTol").value = String(s.tolerance ?? 0.3);
+  $("sAutoMic").checked = pref("automic", true); $("sHints").checked = !!s.hints;
+  $("sTajweed").checked = pref("tajweed", true); $("sTrans").checked = pref("trans", true); $("sSound").checked = pref("sound", true);
+  $("sPlace").value = s.place || ""; $("sLat").value = s.lat; $("sLng").value = s.lng;
+  const pair = `${s.fajr_angle}/${s.isha_angle}`; $("sFajr").value = [...$("sFajr").options].some((o) => o.value === pair) ? pair : "15/15";
+  $("sAsr").value = String(s.asr_factor || 1); $("sAuto").checked = !!s.auto_period;
+  fillMics($("sMic"));
+  const cl = $("customList"); cl.innerHTML = "";
+  const customs = state.azkar.filter((z) => z.id.startsWith("custom_"));
+  if (!customs.length) cl.append(el("div", "faint", "None yet."));
+  customs.forEach((z) => {
+    const row = el("div", "custom-row"); row.append(el("span", null, `${z.title} · ${z.target}×`));
+    const del = el("button", "sm ghost", "Remove");
+    del.onclick = async () => { if (!confirm(`Remove "${z.title}"?`)) return; await fetch("/api/custom/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: z.id }) }); await fetchState(); openSettings(); };
+    row.append(del); cl.append(row);
+  });
+  $("settingsModal").classList.add("open");
+}
+async function saveSettings() {
+  const [fa, ia] = $("sFajr").value.split("/").map(Number);
+  setPref("automic", $("sAutoMic").checked); setPref("tajweed", $("sTajweed").checked); setPref("trans", $("sTrans").checked); setPref("sound", $("sSound").checked);
+  setPref("mic", $("sMic").value);
+  document.documentElement.classList.toggle("tj", $("sTajweed").checked);
+  const body = { engine: $("sEngine").value, tolerance: Number($("sTol").value), hints: $("sHints").checked,
+    place: $("sPlace").value.trim(), lat: Number($("sLat").value), lng: Number($("sLng").value), fajr_angle: fa, isha_angle: ia,
+    asr_factor: Number($("sAsr").value), auto_period: $("sAuto").checked };
+  const was = state.listening; if (was) stopListening();
+  const res = await (await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+  state.settings = res.settings;
+  $("settingsModal").classList.remove("open");
+  renderEngineDot(); renderTimes();
+  if (state.view === "home") renderHome(); else if (state.view === "session") { renderSession(); if (was) setTimeout(startListening, 400); }
+}
+
+// =====================================================================
+// Wiring
+// =====================================================================
+$("brand").onclick = () => { show("home"); renderHome(); };
+$("btnHome").onclick = () => { show("home"); renderHome(); };
+const themeLabel = () => { $("btnTheme").textContent = document.documentElement.dataset.theme === "dark" ? "Light" : "Dark"; };
+$("btnTheme").onclick = () => { const t = document.documentElement.dataset.theme === "dark" ? "light" : "dark"; document.documentElement.dataset.theme = t; setPref("theme", t); themeLabel(); };
+$("btnSettings").onclick = openSettings;
+$("btnCancelSettings").onclick = () => $("settingsModal").classList.remove("open");
+$("btnSaveSettings").onclick = saveSettings;
+$("btnAddCustom").onclick = () => { $("settingsModal").classList.remove("open"); $("customModal").classList.add("open"); };
+$("btnCancelCustom").onclick = () => $("customModal").classList.remove("open");
+$("customForm").onsubmit = async (e) => {
+  e.preventDefault();
+  $("btnSaveCustom").disabled = true; $("btnSaveCustom").textContent = "Preparing…";
+  try {
+    const body = { title: $("cTitle").value.trim(), arabic: $("cArabic").value.trim(), translation: $("cTrans").value.trim(),
+      target: parseInt($("cTarget").value, 10) || 33, period: $("cPeriod").value };
+    const created = await (await fetch("/api/custom", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+    await fetchState();
+    $("customModal").classList.remove("open"); e.target.reset();
+    toast(created.voice ? "Added — the listener can follow it." : "Added. The listener couldn't learn this text, so tap to count it.", 4000);
+    if (state.view === "home") renderHome();
+  } finally { $("btnSaveCustom").disabled = false; $("btnSaveCustom").textContent = "Save"; }
+};
+document.querySelectorAll(".modal").forEach((m) => m.addEventListener("click", (e) => { if (e.target === m) m.classList.remove("open"); }));
+
+$("ring").onclick = () => bump(1);
+$("btnUndo").onclick = () => bump(-1);
+$("btnPrev").onclick = () => move(-1);
+$("btnNext").onclick = () => move(1);
+$("btnMic").onclick = () => (state.listening ? stopListening() : startListening());
+$("btnList").onclick = openDrawer;
+$("btnCloseDrawer").onclick = closeDrawer;
+$("scrim").onclick = closeDrawer;
+$("btnResetPeriod").onclick = async () => {
+  if (!confirm(`Reset today's ${state.period} counts?`)) return;
+  flushSaves();
+  await fetch("/api/reset", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ period: state.period }) });
+  state.progress[state.period] = {}; state.doneAt[state.period] = {}; delete state.started[state.period];
+  renderSession(); closeDrawer();
+};
+$("btnFocus").onclick = () => { document.documentElement.classList.toggle("focus"); setPref("focus", document.documentElement.classList.contains("focus")); };
+const AR0 = matchMedia("(max-width:760px)").matches ? 1.9 : 2.6;
+const setAr = (rem) => { rem = Math.max(1.6, Math.min(4.2, rem)); document.documentElement.style.setProperty("--ar", rem + "rem"); setPref("ar", rem); };
+$("btnBigger").onclick = () => setAr(pref("ar", AR0) + 0.2);
+$("btnSmaller").onclick = () => setAr(pref("ar", AR0) - 0.2);
+$("btnSumHome").onclick = () => { show("home"); renderHome(); };
+$("btnSumBack").onclick = () => { show("session"); renderSession(); };
+
+addEventListener("keydown", (e) => {
+  if (document.querySelector(".modal.open") || ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+  if (e.key === "Escape") { closeDrawer(); return; }
+  if (state.view !== "session") return;
+  if (e.code === "Space") { e.preventDefault(); bump(1); }
+  else if (e.code === "Backspace") { e.preventDefault(); bump(-1); }
+  else if (e.code === "ArrowRight") move(1);
+  else if (e.code === "ArrowLeft") move(-1);
+  else if (e.key === "m" || e.key === "M") state.listening ? stopListening() : startListening();
+  else if (e.key === "f" || e.key === "F") $("btnFocus").click();
+});
+
+document.documentElement.dataset.theme = pref("theme", "dark");
+themeLabel();
+document.documentElement.classList.toggle("tj", pref("tajweed", true));
+document.documentElement.classList.toggle("focus", pref("focus", false));
+document.documentElement.style.setProperty("--ar", pref("ar", AR0) + "rem");
+
+setInterval(() => { if (state.view === "home") renderHome(); else renderTimes(); }, 60000);
+window.__az = { state, prayerTimes, renderSegments, Downsampler, phraseHits };
+
+(async () => {
+  await fetchState();
+  renderEngineDot(); pollEngine();
+  renderHome();
+})();
+</script>
+<script>
+{
+  const exp = document.getElementById("btnExport"), imp = document.getElementById("fImport");
+  exp.onclick = () => {
+    const blob = new Blob([window.azkarBackup.export()], { type: "application/json" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `azkar-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  imp.onchange = async () => {
+    const f = imp.files[0]; if (!f) return;
+    try { window.azkarBackup.import(await f.text()); location.reload(); }
+    catch (e) { alert("That file isn't an azkar backup."); }
+  };
+  // offline + several cores: the service worker serves the app with cross-origin isolation headers
+  if ("serviceWorker" in navigator) {
+    const had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register("sw.js").catch(() => window.__azkarStartLoad && window.__azkarStartLoad());
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!had) location.reload();                         // first visit: reopen under the worker (isolated)
+      else if (!document.querySelector("#session:not(.hidden)")) location.reload();   // an update, between sessions
+    });
+    if (had && !window.crossOriginIsolated) window.__azkarStartLoad && window.__azkarStartLoad();
+  }
+}
+</script>
+</body>
+</html>
