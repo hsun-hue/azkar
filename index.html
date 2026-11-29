@@ -254,6 +254,26 @@ html.focus .reader .rtitle .tag, html.focus .legend, html.focus .tjd, html.focus
 .custom-row span{flex:1}
 #toast{position:fixed;bottom:1.2rem;left:50%;transform:translateX(-50%);background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:.55rem 1rem;font-size:.84rem;z-index:60;display:none}
 #toast.on{display:block}
+.tcard{display:flex;justify-content:space-between;align-items:center;width:100%;margin:1rem 0 0;padding:1rem 1.2rem;border-radius:16px;text-align:left;white-space:normal}
+.tcard b{display:block;font-size:1rem}.tcard small{color:var(--dim);font-size:.78rem}
+.tcard .tnum{font-size:1.4rem;color:var(--gold);font-variant-numeric:tabular-nums}
+#tasbih{position:fixed;inset:0;z-index:60;background:var(--bg);display:flex;flex-direction:column;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#tasbih.hidden{display:none}
+#tasbih .th{display:flex;align-items:center;gap:.5rem;padding:.7rem .9rem calc(.7rem + env(safe-area-inset-top,0px)) .9rem}
+#tasbih .th .sp{flex:1}
+#tasbih .tpad{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6rem;cursor:pointer}
+#tasbih .tbig{font-size:clamp(5rem,30vw,9rem);font-weight:300;line-height:1;font-variant-numeric:tabular-nums;color:var(--ink)}
+#tasbih .tof{color:var(--dim);font-size:.95rem}
+#tasbih .tring{width:min(70vw,320px);height:6px;border-radius:3px;background:var(--line);overflow:hidden}
+#tasbih .tring i{display:block;height:100%;background:var(--teal);width:0;transition:width .15s}
+#tasbih .tdone{color:var(--gold);font-size:.9rem;min-height:1.3em}
+#tasbih .tpre{display:flex;gap:.4rem;justify-content:center;flex-wrap:wrap;padding:.6rem .9rem calc(1rem + env(safe-area-inset-bottom,0px))}
+#tasbih .tpre button.on{border-color:var(--teal);color:var(--teal)}
+#tasbih .thint{text-align:center;color:var(--faint);font-size:.75rem;padding-bottom:.3rem}
+.reader.swl{animation:swl .18s ease-out}.reader.swr{animation:swr .18s ease-out}
+@keyframes swl{from{transform:translateX(28px);opacity:.4}to{transform:none;opacity:1}}
+@keyframes swr{from{transform:translateX(-28px);opacity:.4}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.reader.swl,.reader.swr{animation:none}}
 .bkrow{display:flex;flex-wrap:wrap;gap:.5rem}.btnlike{display:inline-flex;align-items:center;cursor:pointer;background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:.3rem .6rem;font-size:.76rem}
 
 /* phone (Pixel): the counter and mic sit in a bar at the bottom, always in reach while reading */
@@ -321,6 +341,7 @@ html.focus .reader .rtitle .tag, html.focus .legend, html.focus .tjd, html.focus
   <!-- HOME -->
   <section id="home">
     <div class="periods" id="periodCards"></div>
+    <button class="tcard" id="btnTasbih" type="button"><span><b>Tasbīḥ counter</b><small>Any dhikr, any number — tap anywhere to count</small></span><span class="tnum" id="tasbihPeek"></span></button>
     <div class="section-h">This week</div>
     <div class="week" id="week"></div>
     <p class="homenote">Recite as you normally do, counting on your fingers. The listener runs on this phone (Quran Lab's model, the one Talqin uses) and logs each full recitation; tap the counter whenever it misses one.</p>
@@ -434,6 +455,7 @@ html.focus .reader .rtitle .tag, html.focus .legend, html.focus .tjd, html.focus
   <label class="chk"><input type="checkbox" id="sTajweed"> Tajweed colours</label>
   <label class="chk"><input type="checkbox" id="sTrans"> Show translation</label>
   <label class="chk"><input type="checkbox" id="sSound"> Soft tick on each count, chime when one is complete</label>
+  <label class="chk"><input type="checkbox" id="sHaptic"> Vibrate on each count (a longer buzz when one is complete)</label>
   <h4>Backup</h4>
   <div class="bkrow">
     <button class="sm" id="btnExport" type="button">Save a backup</button>
@@ -747,6 +769,7 @@ function bump(step, source) {
   const completed = step > 0 && next === z.target;
   if (completed) state.doneAt[state.period][z.id] = nowHM(); else if (next < z.target) delete state.doneAt[state.period][z.id];
   if (step > 0) (completed ? chime : tick)();
+  if (step > 0 && pref("haptic", true) && navigator.vibrate) navigator.vibrate(completed ? [35, 70, 35, 70, 60] : 18);
   renderCounter(true); renderSegs(); renderDrawer();
   if (completed) {
     const id = z.id;
@@ -1176,7 +1199,7 @@ function openSettings() {
   const s = state.settings;
   $("sEngine").value = s.engine || "local"; $("sTol").value = String(s.tolerance ?? 0.3);
   $("sAutoMic").checked = pref("automic", true); $("sHints").checked = !!s.hints;
-  $("sTajweed").checked = pref("tajweed", true); $("sTrans").checked = pref("trans", true); $("sSound").checked = pref("sound", true);
+  $("sTajweed").checked = pref("tajweed", true); $("sTrans").checked = pref("trans", true); $("sSound").checked = pref("sound", true); $("sHaptic").checked = pref("haptic", true);
   $("sPlace").value = s.place || ""; $("sLat").value = s.lat; $("sLng").value = s.lng;
   const pair = `${s.fajr_angle}/${s.isha_angle}`; $("sFajr").value = [...$("sFajr").options].some((o) => o.value === pair) ? pair : "15/15";
   $("sAsr").value = String(s.asr_factor || 1); $("sAuto").checked = !!s.auto_period;
@@ -1194,7 +1217,7 @@ function openSettings() {
 }
 async function saveSettings() {
   const [fa, ia] = $("sFajr").value.split("/").map(Number);
-  setPref("automic", $("sAutoMic").checked); setPref("tajweed", $("sTajweed").checked); setPref("trans", $("sTrans").checked); setPref("sound", $("sSound").checked);
+  setPref("automic", $("sAutoMic").checked); setPref("tajweed", $("sTajweed").checked); setPref("trans", $("sTrans").checked); setPref("sound", $("sSound").checked); setPref("haptic", $("sHaptic").checked);
   setPref("mic", $("sMic").value);
   document.documentElement.classList.toggle("tj", $("sTajweed").checked);
   const body = { engine: $("sEngine").value, tolerance: Number($("sTol").value), hints: $("sHints").checked,
@@ -1308,6 +1331,73 @@ window.__az = { state, prayerTimes, renderSegments, Downsampler, phraseHits };
     });
     if (had && !window.crossOriginIsolated) window.__azkarStartLoad && window.__azkarStartLoad();
   }
+}
+</script>
+<div id="tasbih" class="hidden" role="dialog" aria-label="Tasbīḥ counter">
+  <div class="th"><button class="ghost sm" id="tBack" type="button">← Back</button><span class="sp"></span>
+    <button class="ghost sm" id="tMinus" type="button">−1</button><button class="ghost sm" id="tReset" type="button">Reset</button></div>
+  <div class="tpad" id="tPad"><div class="tbig" id="tN">0</div><div class="tof" id="tOf"></div><div class="tring"><i id="tBar"></i></div><div class="tdone" id="tDone"></div></div>
+  <div class="thint">Tap anywhere to count · the screen stays on</div>
+  <div class="tpre" id="tPre"></div>
+</div>
+<script>
+{
+  // swipe between adhkar: left for the next, right for the previous
+  const reader = document.querySelector("#session .reader");
+  let sx = 0, sy = 0, st = 0;
+  reader.addEventListener("touchstart", (e) => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
+  reader.addEventListener("touchend", (e) => {
+    const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Date.now() - st > 700 || Math.abs(dx) < 70 || Math.abs(dx) < 1.6 * Math.abs(dy)) return;
+    if (window.getSelection && String(window.getSelection())) return;
+    document.getElementById(dx < 0 ? "btnNext" : "btnPrev").click();
+    reader.classList.remove("swl", "swr"); void reader.offsetWidth; reader.classList.add(dx < 0 ? "swl" : "swr");
+  }, { passive: true });
+
+  // a free tasbīḥ counter (kept on the phone)
+  const K = "azkar.tasbih", box = document.getElementById("tasbih");
+  const load = () => { try { return Object.assign({ n: 0, target: 33 }, JSON.parse(localStorage.getItem(K) || "{}")); } catch (_) { return { n: 0, target: 33 }; } };
+  let T = load(), wake = null;
+  const save = () => { try { localStorage.setItem(K, JSON.stringify(T)); } catch (_) {} };
+  const PRE = [33, 34, 99, 100, 0];
+  function draw() {
+    document.getElementById("tN").textContent = T.n;
+    document.getElementById("tOf").textContent = T.target ? `of ${T.target}` + (T.n > T.target ? ` · ${Math.floor(T.n / T.target)} round${Math.floor(T.n / T.target) === 1 ? "" : "s"}` : "") : "no target";
+    const done = T.target && T.n >= T.target;
+    document.getElementById("tBar").style.width = T.target ? Math.min(100, ((T.n % T.target || (T.n ? T.target : 0)) / T.target) * 100) + "%" : "0%";
+    document.getElementById("tDone").textContent = done && T.n % T.target === 0 ? "✓ " + T.target + " — keep going or reset" : "";
+    const pre = document.getElementById("tPre"); pre.innerHTML = "";
+    PRE.forEach((v) => {
+      const b = document.createElement("button"); b.type = "button"; b.className = "sm" + (v === T.target ? " on" : "");
+      b.textContent = v ? String(v) : "∞"; b.onclick = (e) => { e.stopPropagation(); T.target = v; save(); draw(); }; pre.append(b);
+    });
+    const c = document.createElement("button"); c.type = "button"; c.className = "sm" + (!PRE.includes(T.target) ? " on" : "");
+    c.textContent = !PRE.includes(T.target) ? `${T.target} ✎` : "Other…";
+    c.onclick = (e) => { e.stopPropagation(); const v = parseInt(prompt("Count to how many?", String(T.target || 33)), 10); if (v > 0 && v <= 100000) { T.target = v; save(); draw(); } };
+    pre.append(c);
+    const peek = document.getElementById("tasbihPeek"); if (peek) peek.textContent = T.n ? String(T.n) : "";
+  }
+  function count(step) {
+    T.n = Math.max(0, T.n + step); save(); draw();
+    if (step > 0) {
+      const hit = T.target && T.n % T.target === 0;
+      if (navigator.vibrate) navigator.vibrate(hit ? [35, 70, 35, 70, 60] : 14);
+    }
+  }
+  document.getElementById("tPad").addEventListener("pointerdown", (e) => { if (e.isPrimary) count(1); });
+  document.getElementById("tMinus").onclick = () => count(-1);
+  document.getElementById("tReset").onclick = () => { if (!T.n || confirm("Reset the count to 0?")) { T.n = 0; save(); draw(); } };
+  async function open() {
+    box.classList.remove("hidden"); draw();
+    try { if ("wakeLock" in navigator) wake = await navigator.wakeLock.request("screen"); } catch (_) {}
+    history.pushState({ tasbih: 1 }, "");
+  }
+  function close() { box.classList.add("hidden"); try { wake && wake.release(); } catch (_) {} wake = null; draw(); }
+  document.getElementById("btnTasbih").onclick = open;
+  document.getElementById("tBack").onclick = () => history.back();
+  addEventListener("popstate", () => { if (!box.classList.contains("hidden")) close(); });
+  addEventListener("keydown", (e) => { if (!box.classList.contains("hidden") && (e.code === "Space" || e.key === "Enter")) { e.preventDefault(); e.stopImmediatePropagation(); count(1); } }, true);
+  draw();
 }
 </script>
 </body>
