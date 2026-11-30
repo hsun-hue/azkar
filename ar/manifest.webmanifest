@@ -1,0 +1,31 @@
+{
+ "name": "الأذكار",
+ "short_name": "الأذكار",
+ "description": "أذكار الصباح والمساء والنوم، مع عدّاد يستمع لقراءتك على الهاتف نفسه.",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait",
+ "background_color": "#141210",
+ "theme_color": "#141210",
+ "icons": [
+  {
+   "src": "icons/icon-192.png",
+   "sizes": "192x192",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/icon-512.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  },
+  {
+   "src": "icons/maskable-512.png",
+   "sizes": "512x512",
+   "type": "image/png",
+   "purpose": "maskable"
+  }
+ ],
+ "lang": "ar",
+ "dir": "rtl"
+}

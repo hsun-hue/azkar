@@ -10,8 +10,6 @@
 <link rel="apple-touch-icon" href="icons/apple-180.png">
 <script src="backend.js"></script>
 <title>Azkar</title>
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Scheherazade+New:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#0f0e0c; --panel:#151310; --raise:#1c1915; --hi:#242019; --line:#2d2821;
@@ -322,7 +320,9 @@ html.focus .reader .rtitle .tag, html.focus .legend, html.focus .tjd, html.focus
   #toast{bottom:9.5rem;max-width:92vw}
   .modal{padding:.5rem}
   .mbox{padding:1rem .9rem}
-  .grid3{grid-template-columns:1fr 1fr}
+  .grid2,.grid3{grid-template-columns:minmax(0,1fr)}
+  .mbox{width:100%;max-width:100%;overflow-x:hidden}
+  .mbox select,.mbox input{min-width:0;max-width:100%}
   #summary .card{padding:1.3rem .9rem}
   #summary .stats{gap:1.2rem}
 }

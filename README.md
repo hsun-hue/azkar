@@ -10,6 +10,11 @@ the listener is Quran Lab's zipformer_p-arabic-v3.1 phoneme model, run in the br
 
 Counts and history stay on the device (Settings → Backup to save or restore them).
 
+## Arabic edition
+`ar/` is the same app in Arabic (right to left, no translation, Saudi prayer times by Umm al-Qura), installable on its
+own from `/ar/`. It shares the listener model and ONNX Runtime with the English app. Its UI font is IBM Plex Sans
+Arabic (SIL Open Font License, `ar/fonts/OFL-IBM-Plex-Sans-Arabic.txt`).
+
 ## Licences
 - `model/`: Quran-Lab No-Profit License 1.2 (`model/LICENSE`). Free, and must stay free: the model, and any feature it
   powers, may never be charged for. Its output is no authoritative ruling on anyone's recitation; automatic hints can be
