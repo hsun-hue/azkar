@@ -92,7 +92,8 @@ const CONFUSABLE = {
   "خ|ه": "سُمعت الخاء هاءً",
 };
 const pyRound = (x) => { const f = Math.floor(x), d = x - f; return d > 0.5 ? f + 1 : d < 0.5 ? f : (f % 2 === 0 ? f : f + 1); };
-const now = () => performance.now() / 1000;
+let CLOCK = null;
+const now = () => (CLOCK !== null ? CLOCK : performance.now() / 1000);
 
 // ---------------------------------------------------------------- difflib.SequenceMatcher (no junk), for slips
 function opcodes(a, b) {
@@ -145,18 +146,27 @@ function opcodes(a, b) {
   return ops;
 }
 
-// ---------------------------------------------------------------- matcher (as Matcher)
+// ---------------------------------------------------------------- matcher (as Matcher in azkar_counter.py)
+// Counts full recitations: edit distance of the whole dhikr against any stretch of what was heard; a count is committed
+// at the best end once speech has moved on 4 letters, or paused. Right after a count in continuous speech, an alignment
+// anchored there lets the next repetition's opening (up to 30%) be missing at a quarter point a letter: said again and
+// again, a phrase's first letters are often swallowed into the end of the one before.
 class Matcher {
   constructor(z, start, tol) {
     this.id = z.id; this.P = [...(z.sk || "")]; this.m = this.P.length;
     this.wmap = z.wmap || new Array(this.m).fill(0);
     this.thr = Math.max(2, pyRound(tol * this.m));
-    this.reset(start);
+    const nh = Math.max(1, pyRound(0.30 * this.m));
+    this.acost = this.P.map((_, i) => (i < nh ? 0.25 : 1));
+    this.reset(start, false);
   }
-  reset(start) {
+  reset(start, anchored) {
     this.pos = start;
     this.D = Array.from({ length: this.m + 1 }, (_, j) => j);
     this.S = new Array(this.m + 1).fill(start);
+    this.A = null;
+    if (anchored) { this.A = [0]; for (let j = 1; j <= this.m; j++) this.A[j] = this.A[j - 1] + this.acost[j - 1]; }
+    this.anchor = start;
     this.best = null;
   }
   step(text) {
@@ -166,27 +176,61 @@ class Matcher {
       const c = text[this.pos], Dp = this.D, Sp = this.S;
       const D = new Array(m + 1).fill(0), S = new Array(m + 1).fill(this.pos + 1);
       for (let j = 1; j <= m; j++) {
-        const cost = P[j - 1] === c ? 0 : 1;
-        const a = Dp[j - 1] + cost, b = Dp[j] + 1, d = D[j - 1] + 1;
+        const a = Dp[j - 1] + (P[j - 1] === c ? 0 : 1), b = Dp[j] + 1, d = D[j - 1] + 1;
         if (a <= b && a <= d) { D[j] = a; S[j] = Sp[j - 1]; }
         else if (b <= d) { D[j] = b; S[j] = Sp[j]; }
         else { D[j] = d; S[j] = S[j - 1]; }
       }
+      if (this.A) {
+        const Ap = this.A, A = new Array(m + 1);
+        A[0] = Ap[0] + 1; let mn = A[0];
+        for (let j = 1; j <= m; j++) {
+          A[j] = Math.min(Ap[j - 1] + (P[j - 1] === c ? 0 : 1), Ap[j] + 1, A[j - 1] + this.acost[j - 1]);
+          if (A[j] < mn) mn = A[j];
+        }
+        this.A = mn <= this.thr ? A : null;
+        if (this.A && A[m] < D[m]) { D[m] = A[m]; S[m] = this.anchor; }
+      }
       this.D = D; this.S = S;
       const end = this.pos;
       this.pos++;
-      if (D[m] <= this.thr && (this.best === null || D[m] < this.best[0])) this.best = [D[m], end, S[m]];
-      if (this.best !== null && end - this.best[1] >= 4) out.push(this.commit());
+      if (D[m] <= this.thr + 1e-9 && (this.best === null || D[m] < this.best[0] - 1e-9)) this.best = [D[m], end, S[m]];
+      if (this.best !== null && end - this.best[1] >= 4) out.push(this.commit(true));
     }
     return out;
   }
-  commit() { const [, end, start] = this.best; this.best = null; this.reset(end + 1); return [start, end]; }
+  commit(anchored) { const [, end, start] = this.best; this.best = null; this.reset(end + 1, anchored); return [start, end]; }
+  // the word the recitation has reached: where the cheapest alignment ends (a letter heard in order earns half a point,
+  // an error costs one) — never ahead of what was heard
   partialWord() {
     if (!this.m) return -1;
-    for (let j = this.m; j > 2; j--) if (this.D[j] <= Math.max(2, 0.3 * j)) return this.wmap[j - 1];
-    return -1;
+    let best = null, bj = -1, bd = 0;
+    const A = this.A;
+    for (let j = 1; j <= this.m; j++) {
+      const d = A ? Math.min(this.D[j], A[j]) : this.D[j], sc = d - 0.5 * j;
+      if (best === null || sc <= best + 1e-9) { best = sc; bj = j; bd = d; }
+    }
+    if (bj < 2 || bd > Math.max(2, 0.4 * bj)) return -1;
+    return this.wmap[bj - 1];
   }
-  idleCommit(text) { if (this.best === null) return []; const hit = this.commit(); this.step(text); return [hit]; }
+  idleCommit(text) { if (this.best === null) return []; const hit = this.commit(false); this.step(text); return [hit]; }
+}
+
+// is the reciter between phrases? quiet relative to the voice and to the room's own noise
+class Pause {
+  constructor() { this.peak = 0; this.noise = null; this.quiet = 0; this.speech = false; }
+  push(x) {
+    for (let i = 0; i + 160 <= x.length; i += 160) {
+      let s2 = 0;
+      for (let k = i; k < i + 160; k++) s2 += x[k] * x[k];
+      const rms = Math.sqrt(s2 / 160) + 1e-12;
+      this.peak = Math.max(rms, this.peak * 0.9995);
+      if (this.noise === null) this.noise = rms;
+      this.noise = rms < this.noise ? 0.9 * this.noise + 0.1 * rms : this.noise * 1.002;
+      if (rms < Math.max(0.003, Math.min(0.25 * this.peak, Math.max(0.05 * this.peak, 2.2 * this.noise)))) this.quiet++;
+      else { this.quiet = 0; this.speech = true; }
+    }
+  }
 }
 
 // ---------------------------------------------------------------- the model, streamed (as LiveStream)
@@ -252,13 +296,46 @@ class Stream {
   }
 }
 
+// ---------------------------------------------------------------- the model's stream, started afresh at a pause once a
+// repetition has been heard in full (as Ears): said again and again, a phrase's opening is often lost because the model
+// still "remembers" the last one; a fresh start hears every repetition the way it heard the first
+class Ears {
+  constructor() {
+    this.cur = new Stream(); this.seed = 0; this.baseSk = []; this.baseConf = []; this.baseRaw = "";
+    this.pause = new Pause(); this.restartedInPause = false; this.restarts = 0; this.last = now();
+  }
+  get sk() { return this.baseSk.concat(this.cur.sk.slice(this.seed)); }
+  get conf() { return this.baseConf.concat(this.cur.conf.slice(this.seed)); }
+  get raw() { return this.baseRaw + this.cur.raw; }
+  async run(fn) { const n0 = this.cur.sk.length; await fn(); if (this.cur.sk.length > n0) { this.last = now(); return true; } return false; }
+  async feed(x) {
+    await this.run(() => this.cur.feed(x));
+    this.pause.push(x);
+    if (this.pause.quiet * 10 < 120) this.restartedInPause = false;
+  }
+  canRestart() { return this.pause.speech && !this.restartedInPause && this.pause.quiet * 10 >= 120; }
+  async restart() {
+    const got = await this.run(() => this.cur.flush());
+    this.baseSk.push(...this.cur.sk.slice(this.seed)); this.baseConf.push(...this.cur.conf.slice(this.seed)); this.baseRaw += this.cur.raw;
+    this.cur = new Stream(); this.seed = 0;
+    if (this.baseSk.length) { this.cur.sk = [this.baseSk[this.baseSk.length - 1]]; this.cur.conf = [0]; this.seed = 1; }
+    this.restartedInPause = true; this.restarts++;
+    return got;
+  }
+  async flush() { await this.run(() => this.cur.flush()); }
+}
+
 // ---------------------------------------------------------------- listening session (as ListenSession)
 let session = null;
 class Session {
-  constructor(tol) { this.stream = new Stream(); this.matcher = null; this.tol = tol; this.recent = {}; }
+  constructor(tol) { this.stream = new Ears(); this.matcher = null; this.trigger = null; this.tol = tol; this.recent = {}; }
   setDhikr(z) {
-    if (!z) { this.matcher = null; return; }
-    if (!this.matcher || this.matcher.id !== z.id) this.matcher = new Matcher(z, this.stream.sk.length, this.tol);
+    if (!z) { this.matcher = this.trigger = null; return; }
+    if (!this.matcher || this.matcher.id !== z.id) {
+      const n = this.stream.sk.length;
+      this.matcher = new Matcher(z, n, this.tol);
+      this.trigger = new Matcher(z, n, 0.35);      // "a full repetition was just heard" (independent of the count setting)
+    }
   }
   slips(start, end) {
     const M = this.matcher, heard = this.stream.sk.slice(start, end + 1), conf = this.stream.conf.slice(start, end + 1);
@@ -272,18 +349,23 @@ class Session {
     }
     return [...found.values()];
   }
-  process(z, idle) {
-    const M = this.matcher;
-    if (!M) return [0, []];
-    const text = this.stream.sk;
+  match(idle) {
+    const M = this.matcher, Tr = this.trigger, text = this.stream.sk;
     const hits = M.step(text);
-    if (idle && now() - this.stream.lastNew > 0.9) hits.push(...M.idleCommit(text));
+    Tr.step(text);
+    if (idle && now() - this.stream.last > 0.9) { hits.push(...M.idleCommit(text)); Tr.idleCommit(text); }
     for (const [s, e] of hits) {
       const rec = (this.recent[M.id] = this.recent[M.id] || []);
       rec.push(this.slips(s, e));
       if (rec.length > 5) rec.splice(0, rec.length - 5);
     }
-    return [hits.length, this.hints(M.id, z)];
+    return hits.length;
+  }
+  async process(z, idle) {
+    if (!this.matcher) return [0, []];
+    let gained = this.match(idle);
+    if (this.stream.canRestart() && this.trigger.best !== null) { if (await this.stream.restart()) gained += this.match(idle); }
+    return [gained, this.hints(this.matcher.id, z)];
   }
   hints(id, z) {
     const rec = this.recent[id] || [];
@@ -367,15 +449,27 @@ self.onmessage = (ev) => {
           const z = arg.z;
           if (arg.pcm && arg.pcm.length) await session.stream.feed(arg.pcm);
           session.setDhikr(z && z.sk ? z : null);
-          const [gained, hints] = session.matcher ? session.process(z, true) : [0, []];
+          const [gained, hints] = session.matcher ? await session.process(z, true) : [0, []];
           out = { ok: true, gained, hints, heard: [...session.stream.raw].slice(-60).join(""),
                   pos: session.matcher ? session.matcher.partialWord() : -1, voice: !!(z && z.sk) };
         }
       } else if (op === "stop") {
         const s = session; session = null;
         let gained = 0, hints = [];
-        if (s) { await s.stream.flush(); if (s.matcher && arg.z) { s.stream.lastNew = 0; [gained, hints] = s.process(arg.z, true); } }
+        if (s) { await s.stream.flush(); if (s.matcher && arg.z) { s.stream.last = 0; [gained, hints] = await s.process(arg.z, true); } }
         out = { ok: true, gained, hints };
+      } else if (op === "testsession") {   // a whole recording through the session, on the recording's own clock
+        const S = new Session(arg.tol); let gained = 0; const pos = [];
+        CLOCK = 1000;
+        try {
+          for (let i = 0; i < arg.pcm.length; i += 4000) {
+            CLOCK += 0.25;
+            await S.stream.feed(arg.pcm.subarray(i, i + 4000)); S.setDhikr(arg.z);
+            gained += (await S.process(arg.z, true))[0]; pos.push(S.matcher.partialWord());
+          }
+          await S.stream.flush(); S.stream.last = 0; gained += (await S.process(arg.z, true))[0];
+        } finally { CLOCK = null; }
+        out = { gained, restarts: S.stream.restarts, sk: S.stream.sk.join(""), pos };
       } else if (op === "test") {          // feeds a whole recording in 250 ms pieces (self-test)
         const st = new Stream(); const x = arg.pcm, t0 = performance.now();
         for (let i = 0; i < x.length; i += 4000) await st.feed(x.subarray(i, i + 4000));

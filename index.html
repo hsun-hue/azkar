@@ -122,6 +122,8 @@ main{max-width:1000px;margin:0 auto;padding:1.4rem 1.2rem 2rem}
 .artext{font-family:var(--qfont);direction:rtl;text-align:center;font-size:var(--ar);line-height:2.05;color:var(--qur);margin:.3rem 0;font-feature-settings:"mark" 1,"mkmk" 1}
 .artext .w{border-radius:6px;padding:0 .04em;transition:background .25s}
 .artext .w.heard{background:var(--teal-soft)}
+.artext .w.now{background:var(--teal-soft);box-shadow:inset 0 -3px 0 var(--teal);border-radius:6px}
+.artext .w{transition:background .15s}
 .artext .w.lahn{text-decoration:underline dotted var(--gold);text-decoration-thickness:2px;text-underline-offset:.45em;cursor:help}
 .artext .w.slip{text-decoration:underline wavy var(--bad);text-decoration-thickness:2px;text-underline-offset:.45em}
 .artext .w.flash{background:rgba(214,180,111,.18)}
@@ -252,6 +254,10 @@ html.focus .reader .rtitle .tag, html.focus .legend, html.focus .tjd, html.focus
 .custom-row span{flex:1}
 #toast{position:fixed;bottom:1.2rem;left:50%;transform:translateX(-50%);background:var(--raise);border:1px solid var(--line);border-radius:10px;padding:.55rem 1rem;font-size:.84rem;z-index:60;display:none}
 #toast.on{display:block}
+.bkrow{display:flex;flex-wrap:wrap;gap:.5rem}.btnlike{display:inline-flex;align-items:center;cursor:pointer;background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:.3rem .6rem;font-size:.76rem}
+.locrow{display:flex;gap:.5rem;align-items:center;grid-column:1/-1}.locrow input{flex:1;min-width:0}
+.locbanner{display:flex;flex-wrap:wrap;gap:.5rem .8rem;align-items:center;justify-content:space-between;margin:0 0 1rem;padding:.8rem 1rem;border:1px solid var(--line);border-radius:14px;background:var(--raise);font-size:.88rem}
+.locbanner .b{display:flex;gap:.4rem}
 .tcard{display:flex;justify-content:space-between;align-items:center;width:100%;margin:1rem 0 0;padding:1rem 1.2rem;border-radius:16px;text-align:left;white-space:normal}
 .tcard b{display:block;font-size:1rem}.tcard small{color:var(--dim);font-size:.78rem}
 .tcard .tnum{font-size:1.4rem;color:var(--gold);font-variant-numeric:tabular-nums}
@@ -272,7 +278,6 @@ html.focus .reader .rtitle .tag, html.focus .legend, html.focus .tjd, html.focus
 @keyframes swl{from{transform:translateX(28px);opacity:.4}to{transform:none;opacity:1}}
 @keyframes swr{from{transform:translateX(-28px);opacity:.4}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.reader.swl,.reader.swr{animation:none}}
-.bkrow{display:flex;flex-wrap:wrap;gap:.5rem}.btnlike{display:inline-flex;align-items:center;cursor:pointer;background:var(--raise);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:.3rem .6rem;font-size:.76rem}
 
 /* phone (Pixel): the counter and mic sit in a bar at the bottom, always in reach while reading */
 @media (max-width:760px){
@@ -340,6 +345,7 @@ html.focus .reader .rtitle .tag, html.focus .legend, html.focus .tjd, html.focus
 <main>
   <!-- HOME -->
   <section id="home">
+    <div class="locbanner hidden" id="locBanner"><span id="locText"></span><span class="b"><button class="sm pri" id="btnLocFix" type="button">Set my location</button><button class="sm ghost" id="btnLocOk" type="button">That's right</button></span></div>
     <div class="periods" id="periodCards"></div>
     <button class="tcard" id="btnTasbih" type="button"><span><b>Tasbīḥ counter</b><small>Any dhikr, any number — tap anywhere to count</small></span><span class="tnum" id="tasbihPeek"></span></button>
     <div class="section-h">This week</div>
@@ -462,15 +468,23 @@ html.focus .reader .rtitle .tag, html.focus .legend, html.focus .tjd, html.focus
     <label class="btnlike">Restore from a backup<input type="file" id="fImport" accept=".json,application/json" hidden></label>
   </div>
   <p class="faint" style="font-size:.75rem;margin:.3rem 0 0">Counts and history live on this phone. A backup is a small file; restoring also takes the PC version's azkar_progress.json.</p>
+  <h4>Share</h4>
+  <div class="bkrow"><button class="sm" id="btnShare" type="button">Share this app</button></div>
+  <p class="faint" style="font-size:.75rem;margin:.3rem 0 0">Each phone keeps its own counts — sharing the link shares nothing of yours.</p>
+  <h4>About</h4>
+  <p class="faint" style="font-size:.78rem;line-height:1.55;margin:.2rem 0 0">Counting is done on this phone by Quran Lab's phoneme recogniser (zipformer_p-arabic-v3.1, Quran-Lab No-Profit License 1.2: free, never for sale). It can mishear; its hints are not a ruling on anyone's recitation — learn with a teacher. Each dhikr shows its source and what the muḥaddithūn said of it; weak narrations are marked. Qur'an fonts: King Fahd Complex. Nothing you recite leaves your phone.</p>
   <h4>Prayer times</h4>
   <div class="grid3">
+    <div class="locrow"><input id="sCity" list="cityList" placeholder="Find your city…" autocomplete="off"><button type="button" class="sm" id="btnGeo">📍 Use my location</button></div>
+    <datalist id="cityList"></datalist>
+    <p class="faint" id="geoNote" style="font-size:.74rem;margin:.1rem 0 .3rem"></p>
     <label class="fld">Place<input id="sPlace"></label>
     <label class="fld">Latitude<input id="sLat" type="number" step="0.001"></label>
     <label class="fld">Longitude<input id="sLng" type="number" step="0.001"></label>
   </div>
   <div class="grid2" style="margin-top:.7rem">
-    <label class="fld">Fajr angle
-      <select id="sFajr"><option value="15/15">ISNA (15°)</option><option value="18/17">Muslim World League (18°)</option><option value="18/18">Karachi (18°)</option><option value="18.5/18.5">Umm al-Qura (18.5°)</option><option value="19.5/17.5">Egyptian (19.5°)</option></select></label>
+    <label class="fld">Calculation method
+      <select id="sFajr"><option value="15/15">North America — ISNA (15°)</option><option value="18/17">Muslim World League (18° / 17°)</option><option value="18.5/-90">Umm al-Qura, Makkah (18.5°, ʿIshāʾ 90 min)</option><option value="19.5/17.5">Egyptian Authority (19.5° / 17.5°)</option><option value="18/18">Karachi (18° / 18°)</option><option value="18.2/18.2">Dubai (18.2°)</option><option value="18/-90">Qatar (18°, ʿIshāʾ 90 min)</option><option value="18/17.5">Kuwait (18° / 17.5°)</option><option value="20/18">Singapore · Malaysia · Indonesia (20° / 18°)</option></select></label>
     <label class="fld">ʿAṣr
       <select id="sAsr"><option value="1">Standard (Shāfiʿī, Mālikī, Ḥanbalī)</option><option value="2">Ḥanafī</option></select></label>
   </div>
@@ -683,6 +697,14 @@ function sunPos(jd) {
   let eqt = q / 15 - fixH(RA); if (eqt > 12) eqt -= 24; if (eqt < -12) eqt += 24;
   return { decl: Math.asin(Math.sin(e) * Math.sin(L)), eqt };
 }
+const CITIES = [["Makkah","مكة المكرمة","SA",21.42,39.83,"Asia/Riyadh"],["Madinah","المدينة المنورة","SA",24.47,39.61,"Asia/Riyadh"],["Jeddah","جدة","SA",21.49,39.19,"Asia/Riyadh"],["Riyadh","الرياض","SA",24.71,46.68,"Asia/Riyadh"],["Dammam","الدمام","SA",26.43,50.1,"Asia/Riyadh"],["Khobar","الخبر","SA",26.22,50.2,"Asia/Riyadh"],["Taif","الطائف","SA",21.27,40.42,"Asia/Riyadh"],["Abha","أبها","SA",18.22,42.51,"Asia/Riyadh"],["Tabuk","تبوك","SA",28.38,36.57,"Asia/Riyadh"],["Buraydah","بريدة","SA",26.33,43.97,"Asia/Riyadh"],["Hail","حائل","SA",27.52,41.69,"Asia/Riyadh"],["Jazan","جازان","SA",16.89,42.55,"Asia/Riyadh"],["Najran","نجران","SA",17.49,44.13,"Asia/Riyadh"],["Yanbu","ينبع","SA",24.09,38.06,"Asia/Riyadh"],["Dubai","دبي","AE",25.2,55.27,"Asia/Dubai"],["Abu Dhabi","أبوظبي","AE",24.45,54.38,"Asia/Dubai"],["Sharjah","الشارقة","AE",25.35,55.4,"Asia/Dubai"],["Al Ain","العين","AE",24.21,55.74,"Asia/Dubai"],["Doha","الدوحة","QA",25.29,51.53,"Asia/Qatar"],["Kuwait City","مدينة الكويت","KW",29.38,47.99,"Asia/Kuwait"],["Manama","المنامة","BH",26.23,50.59,"Asia/Bahrain"],["Muscat","مسقط","OM",23.59,58.41,"Asia/Muscat"],["Sanaa","صنعاء","YE",15.37,44.19,"Asia/Aden"],["Aden","عدن","YE",12.79,45.04,"Asia/Aden"],["Amman","عمّان","JO",31.95,35.93,"Asia/Amman"],["Jerusalem (Al-Quds)","القدس","PS",31.78,35.23,"Asia/Jerusalem"],["Gaza","غزة","PS",31.5,34.47,"Asia/Gaza"],["Beirut","بيروت","LB",33.89,35.5,"Asia/Beirut"],["Damascus","دمشق","SY",33.51,36.28,"Asia/Damascus"],["Aleppo","حلب","SY",36.2,37.13,"Asia/Damascus"],["Baghdad","بغداد","IQ",33.32,44.36,"Asia/Baghdad"],["Basra","البصرة","IQ",30.51,47.81,"Asia/Baghdad"],["Erbil","أربيل","IQ",36.19,44.01,"Asia/Baghdad"],["Tehran","طهران","IR",35.69,51.39,"Asia/Tehran"],["Cairo","القاهرة","EG",30.04,31.24,"Africa/Cairo"],["Alexandria","الإسكندرية","EG",31.2,29.92,"Africa/Cairo"],["Khartoum","الخرطوم","SD",15.5,32.56,"Africa/Khartoum"],["Tripoli","طرابلس","LY",32.89,13.19,"Africa/Tripoli"],["Tunis","تونس","TN",36.81,10.18,"Africa/Tunis"],["Algiers","الجزائر","DZ",36.75,3.06,"Africa/Algiers"],["Casablanca","الدار البيضاء","MA",33.57,-7.59,"Africa/Casablanca"],["Rabat","الرباط","MA",34.02,-6.84,"Africa/Casablanca"],["Marrakesh","مراكش","MA",31.63,-7.98,"Africa/Casablanca"],["Fes","فاس","MA",34.03,-5.0,"Africa/Casablanca"],["Nouakchott","نواكشوط","MR",18.08,-15.98,"Africa/Nouakchott"],["Dakar","داكار","SN",14.72,-17.47,"Africa/Dakar"],["Lagos","لاغوس","NG",6.52,3.38,"Africa/Lagos"],["Kano","كانو","NG",12.0,8.52,"Africa/Lagos"],["Abuja","أبوجا","NG",9.08,7.4,"Africa/Lagos"],["Mogadishu","مقديشو","SO",2.05,45.32,"Africa/Mogadishu"],["Addis Ababa","أديس أبابا","ET",9.03,38.74,"Africa/Addis_Ababa"],["Nairobi","نيروبي","KE",-1.29,36.82,"Africa/Nairobi"],["Mombasa","مومباسا","KE",-4.04,39.67,"Africa/Nairobi"],["Dar es Salaam","دار السلام","TZ",-6.79,39.21,"Africa/Dar_es_Salaam"],["Johannesburg","جوهانسبرغ","ZA",-26.2,28.05,"Africa/Johannesburg"],["Cape Town","كيب تاون","ZA",-33.92,18.42,"Africa/Johannesburg"],["Durban","ديربان","ZA",-29.86,31.02,"Africa/Johannesburg"],["Istanbul","إسطنبول","TR",41.01,28.98,"Europe/Istanbul"],["Ankara","أنقرة","TR",39.93,32.86,"Europe/Istanbul"],["Karachi","كراتشي","PK",24.86,67.01,"Asia/Karachi"],["Lahore","لاهور","PK",31.55,74.34,"Asia/Karachi"],["Islamabad","إسلام آباد","PK",33.68,73.05,"Asia/Karachi"],["Rawalpindi","راولبندي","PK",33.6,73.04,"Asia/Karachi"],["Faisalabad","فيصل آباد","PK",31.42,73.08,"Asia/Karachi"],["Peshawar","بيشاور","PK",34.01,71.58,"Asia/Karachi"],["Multan","ملتان","PK",30.16,71.52,"Asia/Karachi"],["Quetta","كويتا","PK",30.18,66.98,"Asia/Karachi"],["Hyderabad (Sindh)","حيدر آباد (السند)","PK",25.4,68.37,"Asia/Karachi"],["Sialkot","سيالكوت","PK",32.49,74.53,"Asia/Karachi"],["Gujranwala","غوجرانوالا","PK",32.19,74.19,"Asia/Karachi"],["Delhi","دلهي","IN",28.61,77.21,"Asia/Kolkata"],["Mumbai","مومباي","IN",19.08,72.88,"Asia/Kolkata"],["Hyderabad (India)","حيدر آباد (الهند)","IN",17.39,78.49,"Asia/Kolkata"],["Bengaluru","بنغالور","IN",12.97,77.59,"Asia/Kolkata"],["Chennai","تشيناي","IN",13.08,80.27,"Asia/Kolkata"],["Kolkata","كولكاتا","IN",22.57,88.36,"Asia/Kolkata"],["Lucknow","لكناو","IN",26.85,80.95,"Asia/Kolkata"],["Srinagar","سريناغار","IN",34.08,74.8,"Asia/Kolkata"],["Dhaka","دكا","BD",23.81,90.41,"Asia/Dhaka"],["Chittagong","شيتاغونغ","BD",22.36,91.78,"Asia/Dhaka"],["Kabul","كابل","AF",34.56,69.21,"Asia/Kabul"],["Colombo","كولومبو","LK",6.93,79.86,"Asia/Colombo"],["Malé","ماليه","MV",4.18,73.51,"Indian/Maldives"],["Kuala Lumpur","كوالالمبور","MY",3.14,101.69,"Asia/Kuala_Lumpur"],["Jakarta","جاكرتا","ID",-6.21,106.85,"Asia/Jakarta"],["Surabaya","سورابايا","ID",-7.25,112.75,"Asia/Jakarta"],["Singapore","سنغافورة","SG",1.35,103.82,"Asia/Singapore"],["Bandar Seri Begawan","بندر سري بكاوان","BN",4.9,114.94,"Asia/Brunei"],["Manila","مانيلا","PH",14.6,120.98,"Asia/Manila"],["Tashkent","طشقند","UZ",41.3,69.24,"Asia/Tashkent"],["Almaty","ألماتي","KZ",43.24,76.89,"Asia/Almaty"],["Baku","باكو","AZ",40.41,49.87,"Asia/Baku"],["Moscow","موسكو","RU",55.76,37.62,"Europe/Moscow"],["Kazan","قازان","RU",55.79,49.12,"Europe/Moscow"],["Sarajevo","سراييفو","BA",43.86,18.41,"Europe/Sarajevo"],["Tirana","تيرانا","AL",41.33,19.82,"Europe/Tirane"],["Pristina","بريشتينا","XK",42.66,21.17,"Europe/Belgrade"],["London","لندن","GB",51.51,-0.13,"Europe/London"],["Birmingham","برمنغهام","GB",52.49,-1.89,"Europe/London"],["Manchester","مانشستر","GB",53.48,-2.24,"Europe/London"],["Bradford","برادفورد","GB",53.8,-1.76,"Europe/London"],["Leicester","ليستر","GB",52.64,-1.13,"Europe/London"],["Glasgow","غلاسكو","GB",55.86,-4.25,"Europe/London"],["Luton","لوتن","GB",51.88,-0.42,"Europe/London"],["Dublin","دبلن","IE",53.35,-6.26,"Europe/Dublin"],["Paris","باريس","FR",48.86,2.35,"Europe/Paris"],["Marseille","مرسيليا","FR",43.3,5.37,"Europe/Paris"],["Lyon","ليون","FR",45.76,4.84,"Europe/Paris"],["Brussels","بروكسل","BE",50.85,4.35,"Europe/Brussels"],["Amsterdam","أمستردام","NL",52.37,4.9,"Europe/Amsterdam"],["Rotterdam","روتردام","NL",51.92,4.48,"Europe/Amsterdam"],["Berlin","برلين","DE",52.52,13.4,"Europe/Berlin"],["Hamburg","هامبورغ","DE",53.55,9.99,"Europe/Berlin"],["Munich","ميونخ","DE",48.14,11.58,"Europe/Berlin"],["Cologne","كولونيا","DE",50.94,6.96,"Europe/Berlin"],["Frankfurt","فرانكفورت","DE",50.11,8.68,"Europe/Berlin"],["Madrid","مدريد","ES",40.42,-3.7,"Europe/Madrid"],["Barcelona","برشلونة","ES",41.39,2.17,"Europe/Madrid"],["Rome","روما","IT",41.9,12.5,"Europe/Rome"],["Milan","ميلانو","IT",45.46,9.19,"Europe/Rome"],["Stockholm","ستوكهولم","SE",59.33,18.07,"Europe/Stockholm"],["Oslo","أوسلو","NO",59.91,10.75,"Europe/Oslo"],["Copenhagen","كوبنهاغن","DK",55.68,12.57,"Europe/Copenhagen"],["Zurich","زيورخ","CH",47.38,8.54,"Europe/Zurich"],["Vienna","فيينا","AT",48.21,16.37,"Europe/Vienna"],["New York","نيويورك","US",40.71,-74.01,"America/New_York"],["Atlanta","أتلانتا","US",33.75,-84.39,"America/New_York"],["Washington, DC","واشنطن","US",38.91,-77.04,"America/New_York"],["Philadelphia","فيلادلفيا","US",39.95,-75.17,"America/New_York"],["Boston","بوسطن","US",42.36,-71.06,"America/New_York"],["Miami","ميامي","US",25.76,-80.19,"America/New_York"],["Orlando","أورلاندو","US",28.54,-81.38,"America/New_York"],["Charlotte","شارلوت","US",35.23,-80.84,"America/New_York"],["Columbus","كولومبوس","US",39.96,-83.0,"America/New_York"],["Paterson","باترسون","US",40.92,-74.17,"America/New_York"],["Dearborn","ديربورن","US",42.32,-83.18,"America/Detroit"],["Chicago","شيكاغو","US",41.88,-87.63,"America/Chicago"],["Houston","هيوستن","US",29.76,-95.37,"America/Chicago"],["Dallas","دالاس","US",32.78,-96.8,"America/Chicago"],["Minneapolis","مينيابوليس","US",44.98,-93.27,"America/Chicago"],["Denver","دنفر","US",39.74,-104.99,"America/Denver"],["Phoenix","فينيكس","US",33.45,-112.07,"America/Phoenix"],["Los Angeles","لوس أنجلوس","US",34.05,-118.24,"America/Los_Angeles"],["San Francisco","سان فرانسيسكو","US",37.77,-122.42,"America/Los_Angeles"],["Seattle","سياتل","US",47.61,-122.33,"America/Los_Angeles"],["Toronto","تورونتو","CA",43.65,-79.38,"America/Toronto"],["Mississauga","ميسيساغا","CA",43.59,-79.64,"America/Toronto"],["Montreal","مونتريال","CA",45.5,-73.57,"America/Toronto"],["Ottawa","أوتاوا","CA",45.42,-75.7,"America/Toronto"],["Calgary","كالغاري","CA",51.05,-114.07,"America/Edmonton"],["Edmonton","إدمونتون","CA",53.55,-113.49,"America/Edmonton"],["Vancouver","فانكوفر","CA",49.28,-123.12,"America/Vancouver"],["Mexico City","مكسيكو","MX",19.43,-99.13,"America/Mexico_City"],["São Paulo","ساو باولو","BR",-23.55,-46.63,"America/Sao_Paulo"],["Buenos Aires","بوينس آيرس","AR",-34.6,-58.38,"America/Argentina/Buenos_Aires"],["Sydney","سيدني","AU",-33.87,151.21,"Australia/Sydney"],["Melbourne","ملبورن","AU",-37.81,144.96,"Australia/Melbourne"],["Perth","بيرث","AU",-31.95,115.86,"Australia/Perth"],["Brisbane","بريزبن","AU",-27.47,153.03,"Australia/Brisbane"],["Auckland","أوكلاند","NZ",-36.85,174.76,"Pacific/Auckland"],["Tokyo","طوكيو","JP",35.68,139.69,"Asia/Tokyo"],["Seoul","سيول","KR",37.57,126.98,"Asia/Seoul"],["Beijing","بكين","CN",39.9,116.41,"Asia/Shanghai"],["Hong Kong","هونغ كونغ","HK",22.32,114.17,"Asia/Hong_Kong"]];
+const METHOD = {"SA":"18.5/-90","BH":"18.5/-90","OM":"18.5/-90","YE":"18.5/-90","QA":"18/-90","KW":"18/17.5","AE":"18.2/18.2","EG":"19.5/17.5","SD":"19.5/17.5","LY":"19.5/17.5","SY":"19.5/17.5","LB":"19.5/17.5","JO":"19.5/17.5","PS":"19.5/17.5","IQ":"19.5/17.5","PK":"18/18","IN":"18/18","BD":"18/18","AF":"18/18","LK":"18/18","MV":"18/18","MY":"20/18","ID":"20/18","SG":"20/18","BN":"20/18","US":"15/15","CA":"15/15","MX":"15/15"};
+const HANAFI = ["PK", "IN", "BD", "AF"];
+const CITY_NAME = (c) => c[0];
+function cityByTz() { let tz = ""; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (_) {} return CITIES.find((c) => c[5] === tz) || null; }
+function kmBetween(a, b, c, d) { const R = 6371, x = rad(c - a), y = rad(d - b); const h = Math.sin(x / 2) ** 2 + Math.cos(rad(a)) * Math.cos(rad(c)) * Math.sin(y / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); }
+function nearestCity(lat, lng) { let best = null; for (const c of CITIES) { const d = kmBetween(lat, lng, c[3], c[4]); if (!best || d < best.d) best = { c, d }; } return best; }
+function methodFor(cc) { return { pair: METHOD[cc] || "18/17", asr: HANAFI.includes(cc) ? 2 : 1 }; }
 function prayerTimes(day, s) {
   const y = day.getFullYear(), m = day.getMonth() + 1, d = day.getDate();
   const Y = m <= 2 ? y - 1 : y, M = m <= 2 ? m + 12 : m, A = Math.floor(Y / 100), B = 2 - A + Math.floor(A / 4);
@@ -698,7 +720,12 @@ function prayerTimes(day, s) {
   };
   const asr = (f, t) => { const { decl } = sunPos(jd0 + t / 24); return at(-deg(Math.atan(1 / (f + Math.tan(Math.abs(lat - decl))))), t, false); };
   let t = { fajr: 5, sunrise: 6, dhuhr: 12, asr: 13, maghrib: 18, isha: 19.5 };
-  for (let i = 0; i < 2; i++) t = { fajr: at(Number(s.fajr_angle) || 15, t.fajr, true), sunrise: at(0.833, t.sunrise, true), dhuhr: mid(t.dhuhr), asr: asr(Number(s.asr_factor) || 1, t.asr), maghrib: at(0.833, t.maghrib, false), isha: at(Number(s.isha_angle) || 15, t.isha, false) };
+  for (let i = 0; i < 2; i++) t = { fajr: at(Number(s.fajr_angle) || 15, t.fajr, true), sunrise: at(0.833, t.sunrise, true), dhuhr: mid(t.dhuhr), asr: asr(Number(s.asr_factor) || 1, t.asr), maghrib: at(0.833, t.maghrib, false), isha: at(Number(s.isha_angle) > 0 ? Number(s.isha_angle) : 17, t.isha, false) };
+  if (Number(s.isha_angle) < 0) {        // Umm al-Qura / Qatar: ʿIshāʾ a fixed time after Maghrib (+30 min in Ramaḍān)
+    let ramadan = false;
+    try { ramadan = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", { month: "numeric" }).format(day) === "9"; } catch (_) {}
+    t.isha = t.maghrib + (-Number(s.isha_angle) + (ramadan ? 30 : 0)) / 60;
+  }
   const out = {};
   for (const [k, v] of Object.entries(t)) { const dt = new Date(y, m - 1, d); dt.setTime(dt.getTime() + (v + tz - lng / 15) * 3600000); out[k] = dt; }
   return out;
@@ -741,6 +768,17 @@ async function fetchState() {
   const d = await (await fetch("/api/state")).json();
   Object.assign(state, { date: d.date, azkar: d.azkar, progress: d.progress, doneAt: d.done_at || { morning: {}, evening: {} },
     started: d.started || {}, history: d.history || [], settings: d.settings || {}, engine: d.engine });
+  if (!state.settings.place) {
+    const c = cityByTz();
+    if (c) {
+      const m = methodFor(c[2]), [fa, ia] = m.pair.split("/").map(Number);
+      try {
+        const res = await (await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ place: CITY_NAME(c), lat: c[3], lng: c[4], fajr_angle: fa, isha_angle: ia, asr_factor: m.asr }) })).json();
+        state.settings = res.settings;
+      } catch (_) {}
+    }
+  }
   $("dateLabel").textContent = new Date(d.date + "T12:00").toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 }
 
@@ -817,7 +855,18 @@ function renderTimes() {
   box.title = `${state.settings.place || "Your location"} — computed on this phone (Settings)`;
 }
 
+function renderLocBanner() {
+  const b = $("locBanner"), s = state.settings || {};
+  b.classList.toggle("hidden", s.located !== false);
+  $("locText").textContent = `Prayer times are set for ${s.place || "your time zone"}, from your phone's time zone.`;
+}
+$("btnLocFix").onclick = () => { openSettings(); setTimeout(() => $("btnGeo").scrollIntoView({ block: "center" }), 150); };
+$("btnLocOk").onclick = async () => {
+  const res = await (await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ located: true }) })).json();
+  state.settings = res.settings; renderLocBanner();
+};
 function renderHome() {
+  renderLocBanner();
   renderTimes();
   const cur = currentPeriod(), p = prayerTimes(new Date(), state.settings);
   const cards = $("periodCards"); cards.innerHTML = "";
@@ -909,9 +958,22 @@ function renderCounter(bumped = false) {
   if (z.target > 1 && z.target <= 10) for (let i = 0; i < z.target; i++) beads.append(el("i", i < c ? "on" : ""));
 }
 
+let userScrollAt = 0;
+["wheel", "touchmove", "keydown"].forEach((ev) => addEventListener(ev, () => { userScrollAt = Date.now(); }, { passive: true }));
 function renderWords() {
   const pos = state.pos;
-  document.querySelectorAll("#dArabic .w").forEach((w) => w.classList.toggle("heard", pos >= 0 && Number(w.dataset.wi) <= pos));
+  let cur = null;
+  document.querySelectorAll("#dArabic .w").forEach((w) => {
+    const i = Number(w.dataset.wi), now = pos >= 0 && i === pos;
+    w.classList.toggle("heard", pos >= 0 && i < pos);
+    w.classList.toggle("now", now);
+    if (now) cur = w;
+  });
+  // follow: keep the word being recited in view (unless you are scrolling yourself)
+  if (cur && state.listening && Date.now() - userScrollAt > 2500) {
+    const r = cur.getBoundingClientRect(), h = window.innerHeight;
+    if (r.top < h * 0.12 || r.bottom > h * 0.66) cur.scrollIntoView({ block: "center", behavior: "smooth" });
+  }
 }
 
 function renderSlips() {
@@ -1092,16 +1154,7 @@ async function fillMics(sel) {
 
 async function startLocal() {
   setMicUi(false, "Starting…");
-  for (let i = 0; i < 1800 && !(state.engine && state.engine.ready); i++) {
-    if (state.engine && state.engine.error) break;
-    $("micStatus").textContent = (state.engine && state.engine.note) || "Loading the listener…";
-    await new Promise((r) => setTimeout(r, 1000));
-    try { state.engine = await (await fetch("/api/engine")).json(); } catch (_) {}
-  }
-  renderEngineDot();
-  if (!state.engine || !state.engine.ready) { setMicUi(false, "Local listener unavailable — see Settings, or tap to count"); return; }
-  const r = await (await fetch("/api/listen/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tolerance: Number(state.settings.tolerance) || 0.3 }) })).json();
-  if (!r.ok) { setMicUi(false, "Listener didn't start"); return; }
+  // the microphone first: what is recited while the listener gets ready is kept (the last few seconds of it)
   let media;
   try {
     const mic = pref("mic", "");
@@ -1112,22 +1165,40 @@ async function startLocal() {
   const src = ctx.createMediaStreamSource(media), node = new AudioWorkletNode(ctx, "tap"), mute = ctx.createGain();
   mute.gain.value = 0; src.connect(node); node.connect(mute); mute.connect(ctx.destination);
   const ds = new Downsampler(ctx.sampleRate);
-  local = { ctx, media, pending: [], inflight: false, level: 0, timer: null };
+  const me = { ctx, media, pending: [], inflight: false, level: 0, timer: null, started: false };
+  local = me;
   node.port.onmessage = (e) => {
-    if (!local) return;
+    if (local !== me) return;
     const out = ds.push(e.data);
     let pk = 0; for (let i = 0; i < e.data.length; i++) pk = Math.max(pk, Math.abs(e.data[i]));
-    local.level = Math.max(pk, local.level * 0.85);
-    if (out.length) local.pending.push(Float32Array.from(out));
+    me.level = Math.max(pk, me.level * 0.85);
+    if (out.length) {
+      me.pending.push(Float32Array.from(out));
+      if (!me.started) { let n = me.pending.reduce((a, c) => a + c.length, 0); while (n > 64000 && me.pending.length > 1) n -= me.pending.shift().length; }
+    }
   };
-  local.timer = setInterval(sendLocal, 250);
+  for (let i = 0; i < 1800 && !(state.engine && state.engine.ready); i++) {
+    if (state.engine && state.engine.error) break;
+    $("micStatus").textContent = (state.engine && state.engine.note) || "Loading the listener…";
+    await new Promise((r) => setTimeout(r, 1000));
+    if (local !== me) return;
+    try { state.engine = await (await fetch("/api/engine")).json(); } catch (_) {}
+  }
+  renderEngineDot();
+  const release = async () => { if (local === me) local = null; try { media.getTracks().forEach((t) => t.stop()); } catch (_) {} try { await ctx.close(); } catch (_) {} };
+  if (!state.engine || !state.engine.ready) { await release(); setMicUi(false, "Local listener unavailable — see Settings, or tap to count"); return; }
+  const r = await (await fetch("/api/listen/start", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ tolerance: Number(state.settings.tolerance) || 0.3 }) })).json();
+  if (!r.ok) { await release(); setMicUi(false, "Listener didn't start"); return; }
+  if (local !== me) return;
+  me.started = true;
+  me.timer = setInterval(sendLocal, 250);
   const label = media.getAudioTracks()[0] && media.getAudioTracks()[0].label;
   setMicUi(true, label ? `Local listener · ${label.replace(/\s*\(.*\)$/, "")}` : "Local listener");
   const z = active(); if (z && !z.voice) $("micStatus").textContent = "The listener can't follow this one — tap to count";
 }
 
 async function sendLocal(final = false) {
-  if (!local || (local.inflight && !final)) return;
+  if (!local || !local.started || (local.inflight && !final)) return;
   $("lvl").style.width = Math.min(100, Math.round(local.level * 160)) + "%";
   const n = local.pending.reduce((a, c) => a + c.length, 0), buf = new Float32Array(n);
   let o = 0; local.pending.forEach((c) => { buf.set(c, o); o += c.length; }); local.pending = [];
@@ -1201,7 +1272,7 @@ function openSettings() {
   $("sAutoMic").checked = pref("automic", true); $("sHints").checked = !!s.hints;
   $("sTajweed").checked = pref("tajweed", true); $("sTrans").checked = pref("trans", true); $("sSound").checked = pref("sound", true); $("sHaptic").checked = pref("haptic", true);
   $("sPlace").value = s.place || ""; $("sLat").value = s.lat; $("sLng").value = s.lng;
-  const pair = `${s.fajr_angle}/${s.isha_angle}`; $("sFajr").value = [...$("sFajr").options].some((o) => o.value === pair) ? pair : "15/15";
+  const pair0 = `${s.fajr_angle}/${s.isha_angle}`, pair = pair0 === "18.5/18.5" ? "18.5/-90" : pair0; $("sFajr").value = [...$("sFajr").options].some((o) => o.value === pair) ? pair : "15/15";
   $("sAsr").value = String(s.asr_factor || 1); $("sAuto").checked = !!s.auto_period;
   fillMics($("sMic"));
   const cl = $("customList"); cl.innerHTML = "";
@@ -1213,7 +1284,27 @@ function openSettings() {
     del.onclick = async () => { if (!confirm(`Remove "${z.title}"?`)) return; await fetch("/api/custom/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: z.id }) }); await fetchState(); openSettings(); };
     row.append(del); cl.append(row);
   });
+  setupPlaceSearch();
   $("settingsModal").classList.add("open");
+}
+function fillPlace(name, lat, lng, cc) {
+  $("sPlace").value = name; $("sLat").value = Number(lat).toFixed(4); $("sLng").value = Number(lng).toFixed(4);
+  if (cc) { const m = methodFor(cc); $("sFajr").value = m.pair; $("sAsr").value = String(m.asr); }
+}
+function setupPlaceSearch() {
+  const dl = $("cityList");
+  if (!dl.childElementCount) CITIES.forEach((c) => dl.append(new Option(CITY_NAME(c))));
+  $("sCity").value = ""; $("geoNote").textContent = "";
+  $("sCity").oninput = () => { const c = CITIES.find((x) => CITY_NAME(x) === $("sCity").value); if (c) { fillPlace(CITY_NAME(c), c[3], c[4], c[2]); $("geoNote").textContent = "✓ " + CITY_NAME(c); } };
+  $("btnGeo").onclick = () => {
+    if (!navigator.geolocation) { $("geoNote").textContent = "Location isn't available here — find your city instead."; return; }
+    $("geoNote").textContent = "Finding you…";
+    navigator.geolocation.getCurrentPosition((p) => {
+      const { latitude: la, longitude: lo } = p.coords, n = nearestCity(la, lo);
+      fillPlace(n && n.d < 60 ? CITY_NAME(n.c) : "My location", la, lo, n && n.d < 500 ? n.c[2] : null);
+      $("geoNote").textContent = "✓ " + $("sPlace").value + " — check the method below, then Save";
+    }, () => { $("geoNote").textContent = "Couldn't get your location — find your city instead."; }, { timeout: 15000, maximumAge: 3600000 });
+  };
 }
 async function saveSettings() {
   const [fa, ia] = $("sFajr").value.split("/").map(Number);
@@ -1222,7 +1313,7 @@ async function saveSettings() {
   document.documentElement.classList.toggle("tj", $("sTajweed").checked);
   const body = { engine: $("sEngine").value, tolerance: Number($("sTol").value), hints: $("sHints").checked,
     place: $("sPlace").value.trim(), lat: Number($("sLat").value), lng: Number($("sLng").value), fajr_angle: fa, isha_angle: ia,
-    asr_factor: Number($("sAsr").value), auto_period: $("sAuto").checked };
+    asr_factor: Number($("sAsr").value), auto_period: $("sAuto").checked, located: true };
   const was = state.listening; if (was) stopListening();
   const res = await (await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
   state.settings = res.settings;
@@ -1308,31 +1399,6 @@ window.__az = { state, prayerTimes, renderSegments, Downsampler, phraseHits };
   renderHome();
 })();
 </script>
-<script>
-{
-  const exp = document.getElementById("btnExport"), imp = document.getElementById("fImport");
-  exp.onclick = () => {
-    const blob = new Blob([window.azkarBackup.export()], { type: "application/json" }), a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = `azkar-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  };
-  imp.onchange = async () => {
-    const f = imp.files[0]; if (!f) return;
-    try { window.azkarBackup.import(await f.text()); location.reload(); }
-    catch (e) { alert("That file isn't an azkar backup."); }
-  };
-  // offline + several cores: the service worker serves the app with cross-origin isolation headers
-  if ("serviceWorker" in navigator) {
-    const had = !!navigator.serviceWorker.controller;
-    navigator.serviceWorker.register("sw.js").catch(() => window.__azkarStartLoad && window.__azkarStartLoad());
-    navigator.serviceWorker.addEventListener("controllerchange", () => {
-      if (!had) location.reload();                         // first visit: reopen under the worker (isolated)
-      else if (!document.querySelector("#session:not(.hidden)")) location.reload();   // an update, between sessions
-    });
-    if (had && !window.crossOriginIsolated) window.__azkarStartLoad && window.__azkarStartLoad();
-  }
-}
-</script>
 <div id="tasbih" class="hidden" role="dialog" aria-label="Tasbīḥ counter">
   <div class="th"><button class="ghost sm" id="tBack" type="button">← Back</button><span class="sp"></span>
     <button class="ghost sm" id="tMinus" type="button">−1</button><button class="ghost sm" id="tReset" type="button">Reset</button></div>
@@ -1398,6 +1464,38 @@ window.__az = { state, prayerTimes, renderSegments, Downsampler, phraseHits };
   addEventListener("popstate", () => { if (!box.classList.contains("hidden")) close(); });
   addEventListener("keydown", (e) => { if (!box.classList.contains("hidden") && (e.code === "Space" || e.key === "Enter")) { e.preventDefault(); e.stopImmediatePropagation(); count(1); } }, true);
   draw();
+  if (!navigator.vibrate) { const h = document.getElementById("sHaptic"); if (h) h.closest("label").style.display = "none"; }
+}
+</script>
+<script>
+{
+  const share = document.getElementById("btnShare");
+  if (share) share.onclick = async () => {
+    const url = new URL("./", location.href).href, data = { title: document.title, text: "Morning, evening and before-sleep adhkār, with a counter that listens — runs on the phone, free.", url };
+    try { if (navigator.share) { await navigator.share(data); return; } } catch (_) { return; }
+    try { await navigator.clipboard.writeText(url); toast("Link copied"); } catch (_) { prompt("Copy this link", url); }
+  };
+  const exp = document.getElementById("btnExport"), imp = document.getElementById("fImport");
+  exp.onclick = () => {
+    const blob = new Blob([window.azkarBackup.export()], { type: "application/json" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(blob); a.download = `azkar-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  };
+  imp.onchange = async () => {
+    const f = imp.files[0]; if (!f) return;
+    try { window.azkarBackup.import(await f.text()); location.reload(); }
+    catch (e) { alert("That file isn't an azkar backup."); }
+  };
+  // offline + several cores: the service worker serves the app with cross-origin isolation headers
+  if ("serviceWorker" in navigator) {
+    const had = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.register("sw.js").catch(() => window.__azkarStartLoad && window.__azkarStartLoad());
+    navigator.serviceWorker.addEventListener("controllerchange", () => {
+      if (!had) location.reload();                         // first visit: reopen under the worker (isolated)
+      else if (!document.querySelector("#session:not(.hidden)")) location.reload();   // an update, between sessions
+    });
+    if (had && !window.crossOriginIsolated) window.__azkarStartLoad && window.__azkarStartLoad();
+  }
 }
 </script>
 </body>

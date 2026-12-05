@@ -10,6 +10,16 @@ the listener is Quran Lab's zipformer_p-arabic-v3.1 phoneme model, run in the br
 
 Counts and history stay on the device (Settings → Backup to save or restore them).
 
+## Sharing
+The link can be shared freely: every phone keeps its own counts, history and settings (nothing is sent anywhere). On a
+new phone, prayer times start from the phone's time zone and a banner offers "Set my location" (city search or GPS).
+
+## How the counting works
+The listener turns your voice into Arabic letters; the app counts each complete recitation of the dhikr in front of
+you. Two things make it dependable for 100× adhkar: after a repetition is heard in full, the model starts afresh at
+your next pause (so the start of the next one isn't lost), and right after a count the opening of the next repetition
+may be partly swallowed without losing the count. The live highlight follows the word you are reciting.
+
 ## Arabic edition
 `ar/` is the same app in Arabic (right to left, no translation, Saudi prayer times by Umm al-Qura), installable on its
 own from `/ar/`. It shares the listener model and ONNX Runtime with the English app. Its UI font is IBM Plex Sans

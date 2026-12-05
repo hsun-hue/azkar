@@ -1,5 +1,5 @@
 // Offline app shell + the headers that let the listener use several cores (cross-origin isolation).
-const VERSION = "azkar-ar-48bb03b427e5";
+const VERSION = "azkar-ar-4fcad30e5af3";
 const SHELL = ["./", "index.html", "backend.js", "listener.js", "azkar.json", "manifest.webmanifest", "../model/manifest.json", "../model/LICENSE", "../ort/ort.wasm.min.mjs", "../ort/ort-wasm-simd-threaded.mjs", "../ort/ort-wasm-simd-threaded.wasm", "fonts/hafs.woff2", "fonts/p1.woff2", "fonts/p42.woff2", "fonts/p49.woff2", "fonts/p603.woff2", "fonts/p604.woff2", "fonts/plex-ar-400.woff2", "fonts/plex-ar-600.woff2", "icons/apple-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 
 self.addEventListener("install", (e) => {

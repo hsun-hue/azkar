@@ -31,7 +31,7 @@
     let data = null;
     try { data = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (_) {}
     if (!data) {
-      data = { date: today(), progress: blankDay(), done_at: blankDay(), started: {}, custom_azkar: [], history: {}, settings: { ...D.settings } };
+      data = { date: today(), progress: blankDay(), done_at: blankDay(), started: {}, custom_azkar: [], history: {}, settings: { ...D.settings, located: true } };
       if (D.seed) {                               // history and settings brought over from the PC version
         data.history = { ...(D.seed.history || {}) };
         data.settings = { ...D.settings, ...(D.seed.settings || {}) };
@@ -40,7 +40,9 @@
       }
       save(data);
     }
-    data.settings = { ...D.settings, ...(data.settings || {}) };
+    const had = data.settings || {};
+    data.settings = { ...D.settings, ...had };
+    if (!("located" in had)) data.settings.located = true;      // phones set up before this version already chose their place
     data.custom_azkar = data.custom_azkar || [];
     data.history = data.history || {};
     if (data.date !== today()) {
