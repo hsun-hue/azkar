@@ -1,0 +1,20 @@
+{
+  "name": "azkar-reminders",
+  "main": "src/index.js",
+  "compatibility_date": "2025-09-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "azkar-reminders",
+      "database_id": "6b4b8f1e-3c0a-4d55-9b8e-2f6e1a7c9d10",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // every minute: send the reminders that have come due
+  "triggers": { "crons": ["* * * * *"] },
+  "vars": {
+    "APP_ORIGINS": "https://hsun-hue.github.io",
+    "VAPID_SUBJECT": "https://hsun-hue.github.io/azkar/"
+  },
+  "observability": { "enabled": true }
+}
