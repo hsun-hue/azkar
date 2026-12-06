@@ -3,24 +3,30 @@
 // worker (listener.js). The page itself is the PC page, unchanged in how it talks to its server.
 (() => {
   "use strict";
-  const PERIODS = ["morning", "evening", "sleep"];
+  const PRAYERS = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
+  const PERIODS = ["morning", "evening", "sleep", ...PRAYERS];
+  // "both" = morning and evening; "prayer" = after every prayer, "prayer_fm" = after Fajr and Maghrib, "prayer_fajr" = Fajr
+  const inPeriod = (z, p) => z.period === p || (z.period === "both" && (p === "morning" || p === "evening"))
+    || (PRAYERS.includes(p) && (z.period === "prayer" || (z.period === "prayer_fm" && (p === "fajr" || p === "maghrib")) || (z.period === "prayer_fajr" && p === "fajr")));
+  const DAY_START_HOUR = 3;            // a day's adhkar run until 3 am: a late ʿIshāʾ or bedtime set stays on its evening
   const KEY = "azkar.ar.store.v1";
   const realFetch = window.fetch.bind(window);
   const DATA = realFetch("azkar.json").then((r) => r.json());
 
   // ---------------------------------------------------------------- store (as load_store / save_store)
   const pad = (n) => String(n).padStart(2, "0");
-  const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const today = () => { const d = new Date(Date.now() - DAY_START_HOUR * 3600e3); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+  const tkey = (t) => (t < "03:00" ? "~" : "") + t;          // after midnight sorts after the evening
   const hhmm = () => { const d = new Date(); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-  const blankDay = () => ({ morning: {}, evening: {}, sleep: {} });
+  const blankDay = () => Object.fromEntries(PERIODS.map((p) => [p, {}]));
 
   function periodSummary(data, defaults) {
     const all = defaults.concat(data.custom_azkar || []), out = {};
     for (const p of PERIODS) {
-      const items = all.filter((z) => z.period === p || (z.period === "both" && p !== "sleep"));
+      const items = all.filter((z) => inPeriod(z, p));
       const counts = (data.progress || {})[p] || {};
       const done = items.filter((z) => (counts[z.id] || 0) >= z.target).length;
-      const times = Object.values(((data.done_at || {})[p]) || {}).sort();
+      const times = Object.values(((data.done_at || {})[p]) || {}).sort((a, b) => (tkey(a) < tkey(b) ? -1 : 1));
       const start = (data.started || {})[p] || times[0] || null;
       out[p] = [done, items.length, start, times.length ? times[times.length - 1] : null];
     }
@@ -45,7 +51,7 @@
     if (!("located" in had)) data.settings.located = true;      // phones set up before this version already chose their place
     data.custom_azkar = data.custom_azkar || [];
     data.history = data.history || {};
-    if (data.date !== today()) {
+    if ((data.date || "") < today()) {                         // never backwards (a day saved after midnight by an older version)
       if (data.date) {
         data.history[data.date] = periodSummary(data, D.azkar);
         const keys = Object.keys(data.history).sort();
@@ -165,7 +171,7 @@
       const title = String(b.title || "").trim(), arabic = String(b.arabic || "").trim();
       const period = b.period || "both";
       let target = parseInt(b.target, 10); target = Number.isFinite(target) ? Math.max(1, Math.min(1000, target)) : 33;
-      if (!["morning", "evening", "both", "sleep"].includes(period) || !title || !arabic) return json({ error: "العنوان والنص مطلوبان" }, 400);
+      if (!["morning", "evening", "both", "sleep", "prayer"].includes(period) || !title || !arabic) return json({ error: "العنوان والنص مطلوبان" }, 400);
       const s = load(D);
       const item = { id: `custom_${Date.now()}`, period, title, arabic, translation: String(b.translation || "").trim(),
         target, match_phrases: [String(b.phrase || "").trim() || arabic], source: "ذكر أضفتِه", ...customSkel(arabic) };

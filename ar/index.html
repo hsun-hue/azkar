@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#141210">
-<meta name="description" content="أذكار الصباح والمساء والنوم مع عدّاد يستمع">
+<meta name="description" content="أذكار الصباح والمساء وبعد الصلاة والنوم مع عدّاد يستمع">
 <meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-180.png">
@@ -83,6 +83,16 @@ main{max-width:1000px;margin:0 auto;padding:1.4rem 1.2rem 2rem}
 .prog span{font-size:.82rem;color:var(--dim);font-variant-numeric:tabular-nums;min-width:4.5rem;text-align:end}
 .pcard .act{display:flex;gap:.6rem;align-items:center}
 .pcard .act .meta{font-size:.76rem;color:var(--faint);margin-inline-start:auto}
+.pcard.prayer{grid-column:1/-1}
+.pcard.prayer .badge{white-space:nowrap}
+.pchips{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.5rem}
+.pchip{display:flex;flex-direction:column;align-items:center;gap:.12rem;padding:.55rem .3rem;border-radius:11px;background:var(--raise);border:1px solid var(--line);white-space:nowrap;overflow:hidden}
+.pchip b{font-size:.86rem;font-weight:600;color:var(--dim)}
+.pchip small{font-size:.72rem;color:var(--faint);font-variant-numeric:tabular-nums}
+.pchip.cur{border-color:var(--teal-d);box-shadow:0 0 0 1px var(--teal-d) inset}
+.pchip.cur b{color:var(--ink)}
+.pchip.part b{color:var(--warn)}
+.pchip.done b{color:var(--good)}
 .section-h{margin:2rem 0 .7rem;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--faint);font-weight:600}
 .week{display:grid;grid-template-columns:repeat(7,1fr);gap:.5rem}
 .day{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:.6rem .5rem;text-align:center;font-size:.74rem;color:var(--faint)}
@@ -295,8 +305,12 @@ html.focus .reader .rtitle .tag, html.focus .legend, html.focus .tjd, html.focus
   .periods{gap:.7rem}
   .week{gap:.25rem}
   .day{padding:.45rem .1rem;font-size:.64rem}
-  .day .dots{gap:.18rem}
-  .day .dots i{width:9px;height:9px}
+  .day .dots{gap:.14rem}
+  .day .dots i{width:8px;height:8px}
+  .pchips{gap:.3rem}
+  .pchip{padding:.45rem .1rem}
+  .pchip b{font-size:.74rem}
+  .pchip small{font-size:.64rem}
   .shead{flex-wrap:wrap;gap:.3rem .4rem}
   .shead h3{font-size:.95rem}
   .shead .sp{display:none}
@@ -515,7 +529,7 @@ body{letter-spacing:0}
     <label class="fld" style="display:none"><input id="cTrans"></label>
     <div class="grid2" style="margin-top:.7rem">
       <label class="fld">عدد المرات<input id="cTarget" type="number" min="1" max="1000" value="33" required></label>
-      <label class="fld">الوقت<select id="cPeriod"><option value="both">الصباح والمساء</option><option value="morning">الصباح</option><option value="evening">المساء</option><option value="sleep">قبل النوم</option></select></label>
+      <label class="fld">الوقت<select id="cPeriod"><option value="both">الصباح والمساء</option><option value="morning">الصباح</option><option value="evening">المساء</option><option value="sleep">قبل النوم</option><option value="prayer">بعد كل صلاة</option></select></label>
     </div>
     <p class="faint" style="font-size:.76rem">يتابع المستمع الأذكار المضافة متابعة تقريبية؛ وإن فاته العد فاضغطي العداد.</p>
     <div class="mact"><button type="button" id="btnCancelCustom">إلغاء</button><button class="pri" type="submit" id="btnSaveCustom">حفظ</button></div>
@@ -530,7 +544,9 @@ const $ = (id) => document.getElementById(id);
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; }
 const fmtTime = (dt) => dt.toLocaleTimeString("ar-SA-u-nu-latn", { hour: "numeric", minute: "2-digit" });
 const hm12 = (s) => { if (!s) return ""; const [h, m] = s.split(":").map(Number); return fmtTime(new Date(2000, 0, 1, h, m)); };
-const minsBetween = (a, b) => { if (!a || !b) return null; const [h1, m1] = a.split(":").map(Number), [h2, m2] = b.split(":").map(Number); return (h2 * 60 + m2) - (h1 * 60 + m1); };
+const minsBetween = (a, b) => { if (!a || !b) return null; const [h1, m1] = a.split(":").map(Number), [h2, m2] = b.split(":").map(Number); return ((h2 * 60 + m2) - (h1 * 60 + m1) + 1440) % 1440; };
+const tkey = (t) => (t < "03:00" ? "~" : "") + t;          // the day runs until 3 am: after midnight sorts last
+const sortT = (a) => a.filter(Boolean).sort((x, y) => (tkey(x) < tkey(y) ? -1 : tkey(x) > tkey(y) ? 1 : 0));
 function toast(msg, ms = 2600) { const t = $("toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("on"), ms); }
 function pref(key, fallback) { try { const v = localStorage.getItem("azar_" + key); return v === null ? fallback : JSON.parse(v); } catch (_) { return fallback; } }
 function setPref(key, v) { try { localStorage.setItem("azar_" + key, JSON.stringify(v)); } catch (_) {} }
@@ -572,6 +588,14 @@ const LAHN_RULES = [
   { key: "hasb", contains: "حسب", tip: "حاء من وسط الحلق لا هاء." },
   { key: "aliyy", words: ["العلي"], tip: "عين من وسط الحلق لا همزة: «العليّ»." },
   { key: "adhim", contains: "عظ", tip: "الظاء مفخمة بطرف اللسان بين الأسنان، لا زاي ولا ضاد، وابدئي بعين صحيحة." },
+  { key: "tabarakta", words: ["تبركت", "تباركت"], tip: "افتحي التاء في «تباركتَ» خطابًا لله؛ فضمّها «تباركتُ» يجعله عن المتكلم." },
+  { key: "you_gave", words: ["اعطيت", "منعت"], tip: "افتحي التاء في «أعطيتَ» و«منعتَ» خطابًا لله؛ فضمّها يجعل المعنى: ما أعطيتُ أنا وما منعتُ." },
+  { key: "jadd", words: ["الجد"], tip: "افتحي الجيم: «الجَدّ» الحظ والغنى (قال الحسن: الجدّ غنى، في البخاري)؛ وبالكسر «الجِدّ» الاجتهاد، والمشهور الفتح." },
+  { key: "mukhlis", contains: "مخلص", tip: "الصاد مفخمة في «مخلِصين»؛ فإن صارت سينًا تغيّر المعنى." },
+  { key: "thana", words: ["الثناء"], tip: "الثاء بطرف اللسان بين الأسنان: «الثناء» المدح؛ وبالسين «السناء» الضياء والرفعة." },
+  { key: "nabudu", words: ["نعبد"], tip: "العين من وسط الحلق في «نعبد»؛ فإن صارت همزة تغيّر المعنى." },
+  { key: "ibad", contains: "عباد", tip: "العين من وسط الحلق في «عباد» و«عبادة»؛ فإن صارت همزة صارت «إبادة» أي الإهلاك." },
+  { key: "ainni", words: ["اعني"], tip: "العين من وسط الحلق مع تشديد النون في «أعِنّي»؛ وبالهمزة يذهب معنى طلب العون." },
   { key: "dad", contains: "ض", tip: "الضاد مفخمة من حافة اللسان؛ لا تنقلب دالًا ولا زايًا ولا ظاءً." },
   { key: "dhal", contains: "ذ", tip: "الذال بطرف اللسان بين الأسنان، لا زاي ولا دال." },
 ];
@@ -742,6 +766,10 @@ function prayerTimes(day, s) {
   return out;
 }
 const currentPeriod = (now = new Date()) => { const p = prayerTimes(now, state.settings); return now >= p.fajr && now < p.asr ? "morning" : now >= p.asr && now < p.isha ? "evening" : "sleep"; };
+const PRAYERS = ["fajr", "dhuhr", "asr", "maghrib", "isha"];
+const PRAYER_LABEL = { fajr: "الفجر", dhuhr: "الظهر", asr: "العصر", maghrib: "المغرب", isha: "العشاء" };
+// the prayer whose time has most recently come in (after midnight, before Fajr: still last night's ʿIshāʾ)
+const currentPrayer = (now = new Date()) => { const p = prayerTimes(now, state.settings); return now < p.fajr ? "isha" : PRAYERS.filter((k) => now >= p[k]).pop(); };
 
 // =====================================================================
 // Sound (one shared AudioContext)
@@ -769,8 +797,13 @@ const finale = () => tone([523, 659, 784], 0.6, 0.05);
 // =====================================================================
 // Data
 // =====================================================================
-const itemsOf = (period) => state.azkar.filter((z) => z.period === period || (z.period === "both" && period !== "sleep"));
-const PERIOD_NAME = { morning: "أذكار الصباح", evening: "أذكار المساء", sleep: "أذكار النوم" };
+// "both" = morning and evening; "prayer" = after every prayer, "prayer_fm" = after Fajr and Maghrib, "prayer_fajr" = after Fajr
+const inPeriod = (z, per) => z.period === per || (z.period === "both" && (per === "morning" || per === "evening"))
+  || (PRAYERS.includes(per) && (z.period === "prayer" || (z.period === "prayer_fm" && (per === "fajr" || per === "maghrib")) || (z.period === "prayer_fajr" && per === "fajr")));
+const itemsOf = (period) => state.azkar.filter((z) => inPeriod(z, period));
+const PERIOD_NAME = { morning: "أذكار الصباح", evening: "أذكار المساء", sleep: "أذكار النوم",
+  fajr: "بعد صلاة الفجر", dhuhr: "بعد صلاة الظهر", asr: "بعد صلاة العصر", maghrib: "بعد صلاة المغرب", isha: "بعد صلاة العشاء" };
+const PRAYER_DOT = "بعد الصلاة";
 const countOf = (id, period = state.period) => (state.progress[period] || {})[id] || 0;
 const isDone = (z, period = state.period) => countOf(z.id, period) >= z.target;
 const active = () => state.azkar.find((z) => z.id === state.activeId) || null;
@@ -806,7 +839,12 @@ addEventListener("pagehide", () => flushSaves(true));
 document.addEventListener("visibilitychange", () => { if (document.hidden) flushSaves(true); });
 
 function nowHM() { return new Date().toTimeString().slice(0, 5); }
-const startOf = (per) => [state.started[per], ...Object.values(state.doneAt[per] || {})].filter(Boolean).sort()[0] || null;
+const startOf = (per) => sortT([state.started[per], ...Object.values(state.doneAt[per] || {})])[0] || null;
+function periodMeta(per, complete) {
+  const fin = sortT(Object.values(state.doneAt[per] || {})), st = startOf(per);
+  if (!st) return "";
+  return complete && fin.length ? `${hm12(st)} – ${hm12(fin[fin.length - 1])} (${minsBetween(st, fin[fin.length - 1])} دقيقة)` : `بدأتِ ${hm12(st)}`;
+}
 
 function bump(step, source) {
   const z = active(); if (!z) return;
@@ -842,7 +880,7 @@ function move(delta) {
 }
 function setActive(id) {
   state.activeId = id; state.pos = -1;
-  setPref("active_" + state.period, id);
+  setPref("active_" + state.period, { id, date: state.date });
   renderSession();
 }
 
@@ -881,6 +919,35 @@ function renderHome() {
   renderTimes();
   const cur = currentPeriod(), p = prayerTimes(new Date(), state.settings);
   const cards = $("periodCards"); cards.innerHTML = "";
+  {                                    // after the prayers: one card, a chip for each prayer (each keeps its own counts)
+    const cp = currentPrayer();
+    const stat = (k) => { const l = itemsOf(k); return { n: l.length, d: l.filter((z) => isDone(z, k)).length, any: l.some((z) => countOf(z.id, k) > 0) }; };
+    const all = PRAYERS.map(stat), nDone = all.filter((x) => x.d === x.n).length, cs = all[PRAYERS.indexOf(cp)];
+    const c = el("div", "pcard prayer"), hd = el("div", "hd"), left = el("div");
+    left.append(el("h2", null, "بعد الصلاة"), el("div", "win", `بعد كل صلاة من الخمس · ${nDone} من 5 اليوم`));
+    hd.append(left);
+    if (nDone === 5) hd.append(el("span", "badge done", "✓ اكتملت الخمس"));
+    else if (cs.d < cs.n) hd.append(el("span", "badge", "الآن · " + PRAYER_LABEL[cp]));
+    c.append(hd, el("div", "arh", "أَذْكَارُ بَعْدَ ٱلصَّلَاةِ"));
+    const chips = el("div", "pchips");
+    PRAYERS.forEach((k, i) => {
+      const x = all[i], b = el("button", "pchip" + (x.d === x.n ? " done" : x.any ? " part" : "") + (k === cp ? " cur" : ""));
+      b.type = "button";
+      b.append(el("b", null, (x.d === x.n ? "✓ " : "") + PRAYER_LABEL[k]), el("small", null, fmtTime(p[k])));
+      b.title = `${PERIOD_NAME[k]} — ${x.d} من ${x.n}`;
+      b.onclick = () => beginSession(k);
+      chips.append(b);
+    });
+    c.append(chips);
+    const act = el("div", "act");
+    const b = el("button", cs.d < cs.n ? "pri" : "", (cs.d === cs.n ? "مراجعة أذكار " : cs.any ? "متابعة أذكار " : "ابدئي أذكار ") + PRAYER_LABEL[cp]);
+    b.onclick = () => beginSession(cp);
+    act.append(b);
+    const meta = periodMeta(cp, cs.d === cs.n);
+    if (meta) act.append(el("span", "meta", meta));
+    c.append(act);
+    cards.append(c);
+  }
   [["morning", "الصباح", "أَذْكَارُ ٱلصَّبَاحِ", `من الفجر ${fmtTime(p.fajr)} · الشروق ${fmtTime(p.sunrise)}`],
    ["evening", "المساء", "أَذْكَارُ ٱلْمَسَاءِ", `من العصر ${fmtTime(p.asr)} · المغرب ${fmtTime(p.maghrib)}`],
    ["sleep", "قبل النوم", "أَذْكَارُ ٱلنَّوْمِ", "عند الخلود إلى النوم"]].forEach(([per, name, ar, win]) => {
@@ -898,18 +965,15 @@ function renderHome() {
     const b = el("button", per === cur && done < list.length ? "pri" : "", done === list.length ? "مراجعة" : any ? "متابعة" : "ابدئي");
     b.onclick = () => beginSession(per);
     act.append(b);
-    const fin = Object.values(state.doneAt[per] || {}).sort();
-    const st = startOf(per);
-    if (st) act.append(el("span", "meta", done === list.length && fin.length ? `${hm12(st)} – ${hm12(fin[fin.length - 1])} (${minsBetween(st, fin[fin.length - 1])} min)` : `started ${hm12(st)}`));
+    const meta = periodMeta(per, done === list.length);
+    if (meta) act.append(el("span", "meta", meta));
     c.append(act);
     cards.append(c);
   });
   // week
   const wk = $("week"); wk.innerHTML = "";
   const byDate = Object.fromEntries(state.history.map((h) => [h.date, h]));
-  const todayM = itemsOf("morning"), todayE = itemsOf("evening");
-  const todayS = itemsOf("sleep");
-  byDate[state.date] = { morning: [todayM.filter((z) => isDone(z, "morning")).length, todayM.length], evening: [todayE.filter((z) => isDone(z, "evening")).length, todayE.length], sleep: [todayS.filter((z) => isDone(z, "sleep")).length, todayS.length] };
+  byDate[state.date] = Object.fromEntries(["morning", "evening", "sleep", ...PRAYERS].map((per) => { const l = itemsOf(per); return [per, [l.filter((z) => isDone(z, per)).length, l.length]]; }));
   for (let i = 6; i >= 0; i--) {
     const d = new Date(state.date + "T12:00"); d.setDate(d.getDate() - i);
     const key = d.toISOString().slice(0, 10), h = byDate[key];
@@ -922,14 +986,22 @@ function renderHome() {
       dot.title = `${PERIOD_NAME[per]}: ${v ? v[0] + "/" + v[1] : "—"}`;
       dots.append(dot);
     });
+    {
+      const dot = el("i"), has = h && PRAYERS.some((k) => h[k]);
+      const n = has ? PRAYERS.filter((k) => h[k] && h[k][1] && h[k][0] >= h[k][1]).length : 0;
+      if (n === 5) dot.className = "full"; else if (has && PRAYERS.some((k) => h[k] && h[k][0] > 0)) dot.className = "part";
+      dot.title = `${PRAYER_DOT}: ${has ? n + "/5" : "—"}`;
+      dots.append(dot);
+    }
     box.append(dots); wk.append(box);
   }
 }
 
 function beginSession(period) {
   state.period = period;
+  state.progress[period] = state.progress[period] || {}; state.doneAt[period] = state.doneAt[period] || {};
   const list = itemsOf(period);
-  const saved = pref("active_" + period, null);
+  const sv = pref("active_" + period, null), saved = sv && sv.date === state.date ? sv.id : null;
   const first = list.find((z) => !isDone(z));
   state.activeId = (saved && list.some((z) => z.id === saved && !isDone(z))) ? saved : (first || list[0]).id;
   show("session");
@@ -1081,7 +1153,7 @@ const closeDrawer = () => { $("drawer").classList.remove("open"); $("scrim").cla
 
 function showSummary() {
   const per = state.period, list = itemsOf(per), done = list.filter((z) => isDone(z));
-  const fin = Object.values(state.doneAt[per] || {}).sort(), st = startOf(per);
+  const fin = sortT(Object.values(state.doneAt[per] || {})), st = startOf(per);
   $("sumTitle").textContent = done.length === list.length ? `${PERIOD_NAME[per]} — اكتملت` : `أُنجز ${done.length} من ${list.length}`;
   const stats = $("sumStats"); stats.innerHTML = "";
   const stat = (v, l) => { const d = el("div"); d.append(el("b", null, v), document.createTextNode(l)); stats.append(d); };
@@ -1482,7 +1554,7 @@ window.__az = { state, prayerTimes, renderSegments, Downsampler, phraseHits };
 {
   const share = document.getElementById("btnShare");
   if (share) share.onclick = async () => {
-    const url = new URL("./", location.href).href, data = { title: document.title, text: "أذكار الصباح والمساء والنوم، مع عدّاد يستمع — يعمل على الهاتف ومجاني.", url };
+    const url = new URL("./", location.href).href, data = { title: document.title, text: "أذكار الصباح والمساء وبعد الصلاة والنوم، مع عدّاد يستمع — يعمل على الهاتف ومجاني.", url };
     try { if (navigator.share) { await navigator.share(data); return; } } catch (_) { return; }
     try { await navigator.clipboard.writeText(url); toast("نُسخ الرابط"); } catch (_) { prompt("انسخي الرابط", url); }
   };

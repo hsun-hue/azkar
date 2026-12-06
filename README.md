@@ -1,12 +1,15 @@
 # Azkar
 
-A companion for the morning, evening and before-sleep adhkār. You count on your fingers; the app listens, logs each
+A companion for the morning, evening, after-prayer and before-sleep adhkār. You count on your fingers; the app listens, logs each
 full recitation, and points out meaning-changing slips. It runs entirely on the phone (installable, works offline):
 the listener is Quran Lab's zipformer_p-arabic-v3.1 phoneme model, run in the browser with ONNX Runtime Web.
 
 - Qur'anic passages: the King Fahd Complex's colour-tajweed muṣḥaf page fonts (QCF v4); translation Al-Hilali & Khan.
 - Duʿāʾs: KFGQPC Uthmānī Ḥafṣ font, tajweed coloured by the same eight muṣḥaf groups.
 - Each dhikr carries its source and what the muḥaddithūn said of it; weak narrations are marked.
+
+The adhkār after the prayers keep their own counts for each of the five prayers (the Fajr and Maghrib extras appear
+only there). A day's adhkār run until 3 am, so a late ʿIshāʾ or bedtime set stays on its evening.
 
 Counts and history stay on the device (Settings → Backup to save or restore them).
 
@@ -18,7 +21,9 @@ new phone, prayer times start from the phone's time zone and a banner offers "Se
 The listener turns your voice into Arabic letters; the app counts each complete recitation of the dhikr in front of
 you. Two things make it dependable for 100× adhkar: after a repetition is heard in full, the model starts afresh at
 your next pause (so the start of the next one isn't lost), and right after a count the opening of the next repetition
-may be partly swallowed without losing the count. The live highlight follows the word you are reciting.
+may be partly swallowed without losing the count. When one dhikr is complete and the next begins straight away
+(33, 33, 33), what was heard since the last count goes to the next one. The live highlight follows the word you are
+reciting.
 
 ## Arabic edition
 `ar/` is the same app in Arabic (right to left, no translation, Saudi prayer times by Umm al-Qura), installable on its

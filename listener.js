@@ -158,6 +158,7 @@ class Matcher {
     this.thr = Math.max(2, pyRound(tol * this.m));
     const nh = Math.max(1, pyRound(0.30 * this.m));
     this.acost = this.P.map((_, i) => (i < nh ? 0.25 : 1));
+    this.lastCountT = null;                       // when the last recitation was counted
     this.reset(start, false);
   }
   reset(start, anchored) {
@@ -199,7 +200,7 @@ class Matcher {
     }
     return out;
   }
-  commit(anchored) { const [, end, start] = this.best; this.best = null; this.reset(end + 1, anchored); return [start, end]; }
+  commit(anchored) { const [, end, start] = this.best; this.best = null; this.lastCountT = now(); this.reset(end + 1, anchored); return [start, end]; }
   // the word the recitation has reached: where the cheapest alignment ends (a letter heard in order earns half a point,
   // an error costs one) — never ahead of what was heard
   partialWord() {
@@ -332,7 +333,10 @@ class Session {
   setDhikr(z) {
     if (!z) { this.matcher = this.trigger = null; return; }
     if (!this.matcher || this.matcher.id !== z.id) {
-      const n = this.stream.sk.length;
+      let n = this.stream.sk.length; const old = this.matcher;
+      // The page moves on 0.75 s after a dhikr's last count; said straight through (33, 33, 33), the next one has
+      // already begun by then. What was heard since that last count belongs to the new dhikr.
+      if (old && old.lastCountT !== null && now() - old.lastCountT < 2.5) n = Math.min(n, old.anchor);
       this.matcher = new Matcher(z, n, this.tol);
       this.trigger = new Matcher(z, n, 0.35);      // "a full repetition was just heard" (independent of the count setting)
     }
