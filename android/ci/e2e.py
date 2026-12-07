@@ -1,6 +1,8 @@
-"""Checks the app on an Android emulator, through the real WebView (Chrome DevTools protocol over adb):
-the model fetched once and kept, a session counted with the screen OFF, reminders and their notification,
-the Back button, the Arabic edition, and a cold start. Writes summary.txt / summary.json and screenshots."""
+"""Checks the app on an Android emulator (on Eastern time), through the real WebView (Chrome DevTools protocol over
+adb): the model fetched once and kept, the app shell and Prayer screen (Zawāl, the times without voluntary prayer),
+a place guessed from the time zone fixed with the phone's location, the Qibla compass, the Tasbīḥ counter with the
+Back button and the Back swipe, the widgets (also after Maghrib), reminders and prayer-time notifications, a session
+counted with the screen OFF, the Arabic edition, and a cold start. Writes summary.txt / summary.json and screenshots."""
 import json, os, re, subprocess, sys, time, urllib.request
 import websocket
 
@@ -103,6 +105,21 @@ def model_log():
     return [l[6:18] + l.split("AzkarModel", 1)[1].lstrip(" :") for l in adb("logcat", "-d", "-s", "AzkarModel").splitlines() if "AzkarModel" in l][-12:]
 
 
+def reconnect(p, why):
+    """Android rebuilt the screen (a new navigation mode, say): attach to the new page once it is ready"""
+    time.sleep(5)
+    for _ in range(3):
+        if p.connect(timeout=60) and p.wait("typeof state !== 'undefined' && !!state.date && !!window.__azReady && !!window.__azTab", 60):
+            return True
+        time.sleep(3)
+    log("could not reattach after", why)
+    return False
+
+
+def tasbih_n(p):
+    return p.js("JSON.parse(localStorage.getItem(document.documentElement.lang === 'ar' ? 'azkar.ar.tasbih' : 'azkar.tasbih') || '{}').n || 0")
+
+
 def engine(p):
     return p.js("(async () => await (await fetch('/api/engine')).json())()")
 
@@ -156,12 +173,85 @@ def main():
     p.js("document.querySelector('#appNav [data-tab=prayer]').click()")
     time.sleep(1.5)
     pv = p.js("[document.getElementById('pvHijri').textContent, document.getElementById('pvNName').textContent, document.getElementById('pvCd').textContent, document.querySelectorAll('#pvList .pvRow').length, !!document.querySelector('#pvArcBox svg')]")
-    check(pv and re.search(r"\d{4} AH$", pv[0]) and re.match(r"^\d+:\d\d:\d\d$", pv[2]) and pv[3] == 6 and pv[4],
-          "Prayer screen: Hijri date, sun path, next prayer with a live countdown, six times", pv)
+    check(pv and re.search(r"\d{4} AH$", pv[0]) and re.match(r"^\d+:\d\d:\d\d$", pv[2]) and pv[3] == 7 and pv[4],
+          "Prayer screen: Hijri date, sun path, next prayer with a live countdown, the times with Zawāl", pv)
+    zw = p.js("[...document.querySelectorAll('#pvList .pvRow.zaw .t, #pvAvoid .rows b')].map((e) => e.textContent)")
+    check(zw and len(zw) == 4 and all("–" in z for z in zw), "Zawāl, and the times without voluntary prayer (after sunrise, Zawāl, before sunset)", zw)
+
+    # ---- a place guessed from the time zone (New York, as on the phone this was made for): named, and fixed in a tap
+    card = p.js("(() => { const c = document.getElementById('pvLoc'); return !c.classList.contains('hidden') && c.innerText; })()")
+    check(card and "New York" in card, "a place guessed from the time zone is named, with Use my location", card)
+    for perm in ("ACCESS_FINE_LOCATION", "ACCESS_COARSE_LOCATION"):
+        adb("shell", "pm", "grant", PKG, "android.permission." + perm, check=False)
+    p.js("document.querySelector('#pvLoc button.pri') && document.querySelector('#pvLoc button.pri').click()")
+    located = None
+    for _ in range(40):                                  # the emulator's GPS answers while it is asked
+        try: adb("emu", "geo", "fix", "-84.3733", "33.9304")
+        except Exception as e: log("geo fix:", repr(e)[:100])
+        time.sleep(1.5)
+        located = p.js("Math.abs(Number(state.settings.lat) - 33.93) < 0.01 && [state.settings.place, state.settings.lat, state.settings.lng]")
+        if located: break
+    check(located and p.js("document.getElementById('pvLoc').classList.contains('hidden')"),
+          "Use my location: the phone's own location (Sandy Springs) sets the prayer times' place", located or p.js("document.getElementById('pvLoc').innerText"))
+    time.sleep(1)
     shot("06_prayer")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
     check(p.js("document.getElementById('prayerView').classList.contains('hidden') && !document.getElementById('home').classList.contains('hidden')"), "Back from the Prayer screen goes home")
+
+    # ---- the Qibla: the bearing from the place, and the phone's compass turning the dial
+    adb("emu", "sensor", "set", "acceleration", "0:0:9.8", check=False)          # lying flat
+    adb("emu", "sensor", "set", "magnetic-field", "0:22:-42", check=False)       # its top edge to magnetic north
+    p.js("document.querySelector('#appNav [data-tab=qibla]').click()")
+    q = p.wait("typeof window.__azHeadingLast === 'number' && [document.getElementById('qbDeg').textContent, window.__azHeadingLast, document.getElementById('qbTurn').textContent, document.getElementById('qbHint').textContent]", 20)
+    check(q and q[0] == "52°", "Qibla: 52° from true north at Sandy Springs, the dial turned by the phone's compass", q or p.js("[document.getElementById('qbDeg').textContent, document.getElementById('qbHint').textContent, document.getElementById('qiblaView').className]"))
+    time.sleep(1)
+    shot("09_qibla")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    check(p.js("document.getElementById('qiblaView').classList.contains('hidden') && !document.getElementById('home').classList.contains('hidden')"), "Back from the Qibla screen goes home")
+
+    # ---- Tasbīḥ: a tap counts when it lifts; Back closes it, even opened over the Prayer tab
+    W, H = map(int, re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size")).groups())
+    p.js("__azTab('prayer')")
+    time.sleep(0.8)
+    p.js("document.querySelector('#appNav [data-tab=tasbih]').click()")
+    time.sleep(1)
+    n0 = tasbih_n(p)
+    adb("shell", "input", "tap", str(W // 2), str(H // 2))
+    time.sleep(0.8)
+    n1 = tasbih_n(p)
+    check(n1 == n0 + 1, "Tasbīḥ: a tap counts", f"{n0} -> {n1}")
+    shot("10_tasbih")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    st = p.js("[document.getElementById('tasbih').classList.contains('hidden'), !document.getElementById('prayerView').classList.contains('hidden')]")
+    check(st == [True, True], "Back closes the Tasbīḥ counter opened over the Prayer tab (which stays)", st)
+
+    # ---- with gesture navigation (as on the phone this was made for): the Back swipe closes it and does not count
+    try:
+        adb("shell", "cmd", "overlay", "enable-exclusive", "--category", "com.android.internal.systemui.navbar.gestural", check=True)
+        time.sleep(2)
+        gestures = "[x] com.android.internal.systemui.navbar.gestural" in adb("shell", "cmd", "overlay", "list")
+    except Exception as e:
+        gestures = False
+        log("no gesture navigation here:", repr(e)[:120])
+    if gestures:
+        reconnect(p, "gesture navigation")            # a new navigation mode rebuilds the screen
+        p.js("__azTab('prayer')")
+        time.sleep(0.8)
+        p.js("document.querySelector('#appNav [data-tab=tasbih]').click()")
+        time.sleep(1)
+        n2 = tasbih_n(p)
+        adb("shell", "input", "swipe", "1", str(H // 2), str(W * 2 // 3), str(H // 2), "300")
+        time.sleep(1.5)
+        n3 = tasbih_n(p)
+        st = p.js("[document.getElementById('tasbih').classList.contains('hidden'), !document.getElementById('prayerView').classList.contains('hidden')]")
+        check(st == [True, True] and n3 == n2, "gesture navigation: the Back swipe closes the Tasbīḥ counter, without counting", f"{st}, count {n2} -> {n3}")
+        adb("shell", "cmd", "overlay", "enable-exclusive", "--category", "com.android.internal.systemui.navbar.threebutton", check=False)
+        reconnect(p, "three-button navigation")
+    p.js("__azTab('home')")
+    time.sleep(0.5)
     prefs = adb("shell", "run-as", PKG, "cat", "shared_prefs/azkar.xml")
     check('name="widget"' in prefs, "widget data handed to the phone", f"{len(prefs)} bytes of prefs")
     adb("shell", "am", "start", "-W", "-n", f"{PKG}/io.github.hsunhue.azkar.WidgetPreviewActivity")
@@ -172,11 +262,34 @@ def main():
     big = next((l for l in rep.splitlines() if l.startswith("OK Prayer times · 4×2")), "")
     check(rep.count("\nOK ") + rep.startswith("OK ") == 5 and "FAILED" not in rep and " AH" in big and "Fajr" in big and "Maghrib" in big,
           "widgets draw on the phone (prayer times, today's adhkār)", rep.strip().replace("\n", " ¶ ")[:600])
+    wd = json.loads(re.search(r'name="widget">(.*?)</string>', prefs, re.S).group(1).replace("&quot;", '"').replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">"))
+    today = next(d for d in wd["days"] if d["d"] == adb("shell", "date", "+%Y-%m-%d").strip())
+    after = today["t"][4] + 10 * 60000                                         # ten minutes after Maghrib
+    adb("shell", "am", "start", "-W", "-n", f"{PKG}/io.github.hsunhue.azkar.WidgetPreviewActivity", "--el", "now", str(after))
+    time.sleep(3)
+    rep2 = adb("shell", "run-as", PKG, "cat", "files/widget_preview.txt")
+    big2 = next((l for l in rep2.splitlines() if l.startswith("OK Prayer times · 4×2")), "")
+    check(today["h"][1] in big2 and (today["h"][0] == today["h"][1] or today["h"][0] not in big2),
+          "widget after Maghrib shows the next Hijri day", f"{today['h']} | {big2[:200]}")
     adb("shell", "am", "start", "-W", "-n", ACT)
     time.sleep(2)
 
     # ---- reminders: permission (granted at install), the alarm, a test notification
     check(p.js("AzkarNative.notifPermission()") == "granted", "notification permission seen by the page")
+    p.js("azkarRemind.sync(true)")
+    time.sleep(1)
+    rprefs = adb("shell", "run-as", PKG, "cat", "shared_prefs/azkar.xml")
+    check("adhan_fajr" in rprefs and "adhan_maghrib" in rprefs, "a notification set for each prayer's time (the next 30 days)",
+          f"{rprefs.count('adhan_')} prayer-time items")
+    p.js("AzkarNative.setReminders(JSON.stringify({lang: 'en', items: [{t: Date.now() + 3000, k: 'adhan_dhuhr', title: \"It's time for Dhuhr\", body: 'check'}]}))")
+    shown = ""
+    for _ in range(20):
+        time.sleep(1)
+        nd = adb("shell", "dumpsys", "notification", "--noredact")
+        if "It's time for Dhuhr" in nd:
+            shown = " ".join(l.strip() for l in nd.splitlines() if "channel=adhan" in l or "mChannelId=adhan" in l or "id=adhan" in l)[:200] or "shown"
+            break
+    check(shown and "adhan" in (adb("shell", "dumpsys", "notification", "--noredact")), "a prayer-time notification arrives, on its own channel (its sound can be an adhān)", shown)
     p.js("azkarRemind.sync(true)")
     time.sleep(1)
     alarms = adb("shell", "dumpsys", "alarm")

@@ -1,6 +1,7 @@
 /* The Android app's shell (only in the app; the website is unchanged). Same colours and cards; app habits instead of
-   web ones: an app bar with the Hijri date and the next prayer, a bottom bar, a Prayer screen, full-screen Settings with
-   switches, press feedback instead of tap flashes, no text selection outside fields. */
+   web ones: an app bar with the Hijri date and the next prayer, a bottom bar, Prayer and Qibla screens, app bars on the
+   reading and Tasbīḥ screens, full-screen Settings with switches, press feedback instead of tap flashes, no text
+   selection outside fields. */
 html.app{-webkit-tap-highlight-color:transparent}
 html.app body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior-x:none}
 html.app input,html.app textarea{-webkit-user-select:text;user-select:text}
@@ -40,7 +41,7 @@ html.app.nonav main{padding-bottom:2rem}
 /* ---------- views come in gently ---------- */
 @keyframes appIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 @keyframes appUp{from{opacity:.4;transform:translateY(24px)}to{opacity:1;transform:none}}
-html.app #home:not(.hidden),html.app #prayerView:not(.hidden),html.app #summary:not(.hidden){animation:appIn .24s ease-out}
+html.app #home:not(.hidden),html.app #prayerView:not(.hidden),html.app #qiblaView:not(.hidden),html.app #summary:not(.hidden){animation:appIn .24s ease-out}
 html.app #session:not(.hidden) .reader{animation:appIn .24s ease-out}
 @media (prefers-reduced-motion:reduce){html.app *{animation:none!important;transition:none!important}}
 
@@ -106,3 +107,84 @@ html[dir=rtl].app input[type=checkbox]:checked::before{transform:translateX(-20p
 .pvNight b{font-size:1rem;font-weight:550;font-variant-numeric:tabular-nums}
 .pvMeta{width:100%;text-align:center;white-space:normal;background:none;border:0;color:var(--faint);font-size:.78rem;padding:.4rem;line-height:1.5}
 .pvMeta u{color:var(--teal);text-decoration:none}
+
+/* ---------- icon buttons and titles in app bars ---------- */
+html.app .appBack,html.app .appIcon{flex:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--ink);font-size:.95rem;font-weight:600}
+html.app .appBack svg,html.app .appIcon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+html[dir=rtl].app .appBack svg{transform:scaleX(-1)}
+html.app .appIcon.txt{font-size:.9rem;color:var(--dim)}
+html.app .appPill{flex:none;border-radius:20px;padding:.4rem .85rem;font-size:.9rem;background:var(--raise);border:1px solid var(--line);color:var(--ink)}
+html.app .appTitle{font-size:1.15rem;font-weight:650;white-space:nowrap}
+html.app .appTitles{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;line-height:1.2}
+html.app .appTitles h3{margin:0;font-size:1.05rem;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html.app .appTitles .cnt{font-size:.74rem;color:var(--dim)}
+
+/* ---------- Tasbīḥ: an app bar, and the number answers the press ---------- */
+html.app #tasbih .th{height:60px;padding:0 .5rem;gap:.35rem;background:var(--panel);border-bottom:1px solid var(--line)}
+html.app #tasbih .tbig{transition:transform .08s ease}
+html.app #tasbih .tpad.press .tbig{transform:scale(.95)}
+
+/* ---------- the reading screen's own app bar (the main one steps aside) ---------- */
+html.app.insession #top{display:none}
+html.app #session .shead{position:sticky;top:0;z-index:20;height:60px;margin:-.7rem -.55rem .7rem;padding:0 .4rem;gap:.2rem;background:var(--panel);border-bottom:1px solid var(--line)}
+html.app #session .shead .sp{display:none}
+@media (min-width:700px){html.app #session .shead{margin:-1.4rem -1.2rem .9rem;padding:0 .8rem}}
+
+/* ---------- a place guessed from the time zone ---------- */
+.appLoc{background:var(--raise);border:1px solid var(--warn);border-radius:18px;padding:.85rem .95rem}
+.appLoc.hidden{display:none}
+.appLoc p{margin:0 0 .65rem;font-size:.9rem;line-height:1.45}
+.appLoc .row{display:flex;gap:.5rem;flex-wrap:wrap}
+.appLoc button{border-radius:12px;padding:.55rem .9rem;font-size:.86rem}
+
+/* ---------- Prayer screen: Zawāl, and the times without voluntary prayer ---------- */
+.pvRow.zaw .n,.pvRow.zaw .t{color:var(--dim);font-weight:500}
+.pvRow.zaw .t{font-size:.9rem}
+.pvRow.zaw em{display:block;font-style:normal;font-size:.66rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--bad);margin-top:.1rem}
+.pvRow.zaw.warn{border-color:color-mix(in srgb,var(--bad) 55%,transparent);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.pvRow.zaw.past .n,.pvRow.zaw.past .t,.pvRow.zaw.past em{color:var(--faint)}
+.pvAvoid{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:.85rem .85rem .7rem}
+.pvAvoid h5{margin:0 0 .6rem;font-size:.74rem;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);font-weight:600}
+.pvAvoid .rows div{display:flex;align-items:baseline;justify-content:space-between;gap:.8rem;padding:.5rem .55rem;border-radius:12px;border:1px solid transparent}
+.pvAvoid .rows div+div{margin-top:2px}
+.pvAvoid .rows span{font-size:.9rem;color:var(--dim)}
+.pvAvoid .rows b{font-size:.9rem;font-weight:550;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pvAvoid .rows div.now{border-color:color-mix(in srgb,var(--bad) 55%,transparent);background:color-mix(in srgb,var(--bad) 10%,transparent)}
+.pvAvoid .rows div.now span{color:var(--ink)}
+.pvAvoid .rows div.past{opacity:.5}
+.pvAvoid p{margin:.6rem 0 0;font-size:.7rem;color:var(--faint);line-height:1.4}
+
+/* ---------- Qibla ---------- */
+#qiblaView{display:flex;flex-direction:column;align-items:center;gap:.6rem;padding-top:.4rem}
+#qiblaView.hidden{display:none}
+#qiblaView .appLoc{align-self:stretch}
+.qbTurn{min-height:2.2rem;font-size:1.35rem;font-weight:650;color:var(--ink);text-align:center;display:flex;align-items:center}
+#qiblaView.on .qbTurn{color:var(--teal)}
+.qbDial{width:min(86vw,360px);aspect-ratio:1;position:relative}
+.qbDial svg{width:100%;height:100%;display:block;overflow:visible}
+#qbRose{transition:transform .09s linear;transform-origin:0 0}
+.qbDial .ring{fill:var(--panel);stroke:var(--line);stroke-width:2}
+.qbDial .tk{stroke:var(--faint);stroke-width:1.2}
+.qbDial .tk.big{stroke:var(--dim);stroke-width:2.2}
+.qbDial .cd{fill:var(--dim);font:600 17px/1 system-ui,sans-serif}
+.qbDial .cd.n{fill:var(--bad)}
+.qbDial .qline{stroke:var(--gold);stroke-width:2;stroke-dasharray:4 5;opacity:.8}
+.qbDial .kb{fill:var(--panel);stroke:var(--gold);stroke-width:2}
+.qbDial .cube{fill:#0d0c0a;stroke:var(--gold);stroke-width:1.2}
+.qbDial .band{fill:var(--gold)}
+.qbDial .qbPointer{fill:var(--gold)}
+.qbDial .qbHub{fill:var(--ink)}
+#qiblaView.on .qbPointer,#qiblaView.on .qbHub{fill:var(--teal)}
+#qiblaView.on .kb{stroke:var(--teal);stroke-width:3.5}
+#qiblaView.on .ring{stroke:var(--teal)}
+#qiblaView.none #qbRose{transform:none!important}
+#qiblaView.none .qbPointer,#qiblaView.none .qbHub{display:none}
+.qbDeg{display:flex;flex-direction:column;align-items:center;gap:.1rem}
+.qbDeg b{font-size:2.4rem;font-weight:300;color:var(--gold);font-variant-numeric:tabular-nums;line-height:1.1}
+.qbDeg span{font-size:.86rem;color:var(--dim)}
+.qbHint{margin:.2rem 0 0;max-width:28rem;text-align:center;font-size:.82rem;line-height:1.45;color:var(--faint);min-height:2.4em;padding:0 .5rem}
+#qiblaView .pvMeta{margin-top:.2rem}
+
+/* ---------- small things ---------- */
+.linkish{background:none!important;border:0!important;padding:0!important;color:var(--teal)!important;font:inherit;text-decoration:underline;cursor:pointer}
+html.app #appNav .ic{width:52px}

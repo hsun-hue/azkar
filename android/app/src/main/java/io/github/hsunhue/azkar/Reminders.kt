@@ -113,11 +113,14 @@ object Reminders {
             ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) return
         Notify.channels(ctx)
+        // "adhan_<prayer>": the prayer's time has come (its own channel, its own sound); a tap opens the Prayer screen
+        val adhan = it.k.startsWith("adhan_")
         val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        if (it.k != "test") open.putExtra(MainActivity.EXTRA_GO, it.k)
+        if (adhan) open.putExtra(MainActivity.EXTRA_TAB, "prayer")
+        else if (it.k != "test") open.putExtra(MainActivity.EXTRA_GO, it.k)
         val pi = PendingIntent.getActivity(ctx, 100 + (it.k.hashCode() and 0xffff), open,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val n = NotificationCompat.Builder(ctx, Notify.CH_REMIND)
+        val n = NotificationCompat.Builder(ctx, if (adhan) Notify.CH_ADHAN else Notify.CH_REMIND)
             .setSmallIcon(R.drawable.ic_stat_azkar)
             .setColor(Notify.GOLD)
             .setContentTitle(it.title)
@@ -125,7 +128,8 @@ object Reminders {
             .setStyle(NotificationCompat.BigTextStyle().bigText(it.body))
             .setContentIntent(pi)
             .setAutoCancel(true)
-            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setCategory(if (adhan) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
+            .setTimeoutAfter(if (adhan) 3 * 3600_000L else 0L)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setWhen(it.t)
             .setShowWhen(true)
@@ -158,6 +162,7 @@ class BootReceiver : BroadcastReceiver() {
 }
 
 object Notify {
+    const val CH_ADHAN = "adhan"
     const val CH_REMIND = "reminders"
     const val CH_LISTEN = "listening"
     val GOLD = Color.rgb(217, 181, 106)
@@ -165,6 +170,9 @@ object Notify {
     fun channels(ctx: Context) {
         val nm = ctx.getSystemService(NotificationManager::class.java) ?: return
         nm.createNotificationChannels(listOf(
+            NotificationChannel(CH_ADHAN, ctx.getString(R.string.ch_adhan), NotificationManager.IMPORTANCE_HIGH).apply {
+                description = ctx.getString(R.string.ch_adhan_desc)
+            },
             NotificationChannel(CH_REMIND, ctx.getString(R.string.ch_reminders), NotificationManager.IMPORTANCE_HIGH).apply {
                 description = ctx.getString(R.string.ch_reminders_desc)
             },

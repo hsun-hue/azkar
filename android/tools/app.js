@@ -1,7 +1,9 @@
 // The Android app's shell (only in the app; the website is unchanged): an app bar with the Hijri date and the next
-// prayer, a bottom bar (Adhkār · Prayer · Tasbīḥ · Settings), a Prayer screen (the sun's path, a live countdown, the
-// Hijri date that turns at Maghrib), full-screen Settings with switches, one place shared by both languages, and the
-// data the home-screen widgets show (handed to the phone, which draws them).
+// prayer, a bottom bar (Adhkār · Prayer · Qibla · Tasbīḥ · Settings), a Prayer screen (the sun's path, a live
+// countdown, the Hijri date that turns at Maghrib, Zawāl and the other times without voluntary prayer, the night's
+// middle and last third), a Qibla compass (the phone's own compass, from true north), app bars on the reading and
+// Tasbīḥ screens, full-screen Settings with switches, one place shared by both languages, and the data the
+// home-screen widgets show (handed to the phone, which draws them).
 (() => {
   const N = window.AzkarNative;
   if (!N || typeof state === "undefined") return;
@@ -13,8 +15,20 @@
   const pad2 = (n) => String(n).padStart(2, "0");
 
   const L = AR ? {
-    nav: { home: "الأذكار", prayer: "الصلاة", tasbih: "المسبحة", settings: "الإعدادات" },
-    names: { fajr: "الفجر", sunrise: "الشروق", dhuhr: "الظهر", jumuah: "الجمعة", asr: "العصر", maghrib: "المغرب", isha: "العشاء" },
+    nav: { home: "الأذكار", prayer: "الصلاة", qibla: "القبلة", tasbih: "المسبحة", settings: "الإعدادات" },
+    names: { fajr: "الفجر", sunrise: "الشروق", zawal: "الزوال", dhuhr: "الظهر", jumuah: "الجمعة", asr: "العصر", maghrib: "المغرب", isha: "العشاء" },
+    noPrayer: "لا صلاة", nowTag: "الآن",
+    avoidTitle: "أوقات النهي عن صلاة التطوع", avoid: { rise: "بعد الشروق", zawal: "قبيل الزوال", set: "قبيل الغروب" },
+    avoidSrc: "صحيح مسلم 831 · تقدير الدقائق لابن عثيمين (الشرح الممتع)",
+    pl: { guess: (c) => `المواقيت محسوبة لمدينة ${c}، تقديرًا من المنطقة الزمنية للهاتف.`, use: "استخدمي موقعي", keep: (c) => `إبقاء ${c}`,
+      finding: "جارٍ تحديد موقعك…", fail: "تعذّر تحديد موقعك — اضبطيه من الإعدادات.", done: (c) => `المواقيت الآن لمدينة ${c}` },
+    q: { from: "من الشمال الجغرافي", facing: "أنتِ تتجهين إلى القبلة", right: (d) => `استديري يمينًا ${d}°`, left: (d) => `استديري يسارًا ${d}°`,
+      dist: (km) => `الكعبة على بعد ${km} كم`, flat: "أمسكي الهاتف مسطّحًا، أو قائمًا أمامك.",
+      calib: "البوصلة تحتاج إلى معايرة: حرّكي الهاتف على شكل الرقم 8، بعيدًا عن المعادن والمغناطيس.",
+      none: (d, dir) => `لا توجد بوصلة في هذا الهاتف. اتجهي ${d}° مع عقارب الساعة من الشمال (${dir}).`, reading: "جارٍ قراءة البوصلة…",
+      hint: "أبعدي الهاتف عن المعادن والمغناطيس وسمّاعات الأذن.", myLoc: "موقعي",
+      dirs: ["الشمال", "الشمال الشرقي", "الشرق", "الجنوب الشرقي", "الجنوب", "الجنوب الغربي", "الغرب", "الشمال الغربي"], card: ["ش", "ق", "ج", "غ"] },
+    tasbih: "المسبحة", reset: "تصفير", back: "رجوع", smaller: "تصغير الخط", bigger: "تكبير الخط", focus: "النص والعدّاد فقط", list: "كل الأذكار",
     months: ["محرّم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوّال", "ذو القعدة", "ذو الحجة"],
     hsuffix: "هـ", next: "الصلاة التالية", nextTag: "التالية", until: "بعد", adh: "الأذكار", adhDone: "تمّت ✓",
     mid: "منتصف الليل", third: "الثلث الأخير من الليل", change: "تغيير", asr1: "العصر: الجمهور", asr2: "العصر: الحنفي",
@@ -23,8 +37,20 @@
     w: { in: "بعد %s", open: "افتحي التطبيق مرة لتظهر المواقيت", after: "بعد الصلاة", morning: "الصباح", evening: "المساء", sleep: "قبل النوم", now: "الآن", done: "تمّت" },
     loc: "en-GB", dateLocale: "ar-SA-u-ca-gregory-nu-latn",
   } : {
-    nav: { home: "Adhkār", prayer: "Prayer", tasbih: "Tasbīḥ", settings: "Settings" },
-    names: { fajr: "Fajr", sunrise: "Sunrise", dhuhr: "Dhuhr", jumuah: "Jumuʿah", asr: "ʿAṣr", maghrib: "Maghrib", isha: "ʿIshāʾ" },
+    nav: { home: "Adhkār", prayer: "Prayer", qibla: "Qibla", tasbih: "Tasbīḥ", settings: "Settings" },
+    names: { fajr: "Fajr", sunrise: "Sunrise", zawal: "Zawāl", dhuhr: "Dhuhr", jumuah: "Jumuʿah", asr: "ʿAṣr", maghrib: "Maghrib", isha: "ʿIshāʾ" },
+    noPrayer: "no prayer", nowTag: "now",
+    avoidTitle: "Times without voluntary prayer", avoid: { rise: "After sunrise", zawal: "Zawāl", set: "Before sunset" },
+    avoidSrc: "Muslim 831 · minutes as estimated by Ibn ʿUthaymīn (al-Sharḥ al-Mumtiʿ)",
+    pl: { guess: (c) => `Prayer times are for ${c}, guessed from your phone's time zone.`, use: "Use my location", keep: (c) => `Keep ${c}`,
+      finding: "Finding you…", fail: "Couldn't get your location — set it in Settings.", done: (c) => `Prayer times are now for ${c}` },
+    q: { from: "from true north", facing: "You're facing the Qibla", right: (d) => `Turn right ${d}°`, left: (d) => `Turn left ${d}°`,
+      dist: (km) => `The Kaʿbah is ${km} km away`, flat: "Hold your phone flat, or upright in front of you.",
+      calib: "The compass needs calibrating: move your phone in a figure 8, away from metal and magnets.",
+      none: (d, dir) => `This phone has no compass. Face ${d}° clockwise from north (${dir}).`, reading: "Reading the compass…",
+      hint: "Keep the phone away from metal, magnets and earbuds.", myLoc: "My location",
+      dirs: ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"], card: ["N", "E", "S", "W"] },
+    tasbih: "Tasbīḥ", reset: "Reset", back: "Back", smaller: "Smaller text", bigger: "Larger text", focus: "Only the text and the counter", list: "All adhkār",
     months: ["Muḥarram", "Ṣafar", "Rabīʿ al-Awwal", "Rabīʿ al-Ākhir", "Jumādā al-Ūlā", "Jumādā al-Ākhirah", "Rajab", "Shaʿbān", "Ramaḍān", "Shawwāl", "Dhū al-Qaʿdah", "Dhū al-Ḥijjah"],
     hsuffix: "AH", next: "Next prayer", nextTag: "next", until: "in", adh: "Adhkār", adhDone: "Done ✓",
     mid: "Middle of the night", third: "Last third of the night", change: "Change", asr1: "ʿAṣr: standard", asr2: "ʿAṣr: Ḥanafī",
@@ -41,6 +67,10 @@
     tasbih: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="1.6"/><circle cx="17.3" cy="6.7" r="1.6"/><circle cx="19.5" cy="12" r="1.6"/><circle cx="17.3" cy="17.3" r="1.6"/><circle cx="6.7" cy="6.7" r="1.6"/><circle cx="4.5" cy="12" r="1.6"/><circle cx="6.7" cy="17.3" r="1.6"/><path d="M12 18.5v3"/></svg>',
     settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>',
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
+    qibla: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.6 8.4l-2.3 4.9-4.9 2.3 2.3-4.9z"/></svg>',
+    reset: '<svg viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.2-5.3"/><path d="M4.5 4.5v4h4"/></svg>',
+    focus: '<svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg>',
+    list: '<svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
   };
   const tick = () => { try { N.haptic(); } catch (_) {} };
 
@@ -93,7 +123,7 @@
   nextBtn.onclick = () => { tick(); tab("prayer"); };
 
   const nav = mk("nav"); nav.id = "appNav";
-  for (const t of ["home", "prayer", "tasbih", "settings"]) {
+  for (const t of ["home", "prayer", "qibla", "tasbih", "settings"]) {
     const b = mk("button"); b.type = "button"; b.dataset.tab = t;
     const ic = mk("span", "ic"); ic.innerHTML = ICON[t];
     b.append(ic, mk("span", null, L.nav[t]));
@@ -103,11 +133,21 @@
   document.body.append(nav);
 
   const pv = mk("section", "hidden"); pv.id = "prayerView";
-  pv.innerHTML = `<div class="pvHead"><div class="pvHijri" id="pvHijri"></div><div class="pvGreg" id="pvGreg"></div></div>
+  pv.innerHTML = `<div class="appLoc hidden" id="pvLoc"></div><div class="pvHead"><div class="pvHijri" id="pvHijri"></div><div class="pvGreg" id="pvGreg"></div></div>
     <div class="pvHero"><div id="pvArcBox" style="width:100%"></div><div class="pvNext" id="pvNextL"></div><div class="pvNName" id="pvNName"></div>
     <div class="pvNTime" id="pvNTime"></div><div class="pvCd" id="pvCd"></div></div>
-    <div class="pvList" id="pvList"></div><div class="pvNight" id="pvNight"></div><button class="pvMeta" id="pvMeta" type="button"></button>`;
+    <div class="pvList" id="pvList"></div><div class="pvAvoid" id="pvAvoid"></div><div class="pvNight" id="pvNight"></div><button class="pvMeta" id="pvMeta" type="button"></button>`;
   $id("home").after(pv);
+
+  const qv = mk("section", "hidden"); qv.id = "qiblaView";
+  qv.innerHTML = `<div class="appLoc hidden" id="qbLoc"></div>
+    <div class="qbTurn" id="qbTurn"></div>
+    <div class="qbDial"><svg viewBox="-180 -180 360 360" aria-hidden="true"><g id="qbRose"></g>
+      <path class="qbPointer" d="M0 -161 L-11 -179 L11 -179 Z"/><circle class="qbHub" r="5"/></svg></div>
+    <div class="qbDeg"><b id="qbDeg"></b><span id="qbFrom"></span></div>
+    <p class="qbHint" id="qbHint"></p>
+    <button class="pvMeta" id="qbMeta" type="button"></button>`;
+  pv.after(qv);
   $id("pvMeta").onclick = () => { tick(); tab("settings"); setTimeout(() => { const g = $id("btnGeo"); if (g) g.scrollIntoView({ block: "center" }); }, 250); };
 
   let cur = "home", pvTimer = 0;
@@ -116,10 +156,12 @@
     const active = modal ? "settings" : cur;
     for (const b of nav.children) b.classList.toggle("on", b.dataset.tab === active);
     html.classList.toggle("nonav", state.view !== "home");
+    html.classList.toggle("insession", state.view === "session");
   }
-  function closePrayer() {
-    if (pv.classList.contains("hidden")) return;
-    pv.classList.add("hidden"); clearInterval(pvTimer); cur = "home";
+  function closeViews() {
+    if (!pv.classList.contains("hidden")) { pv.classList.add("hidden"); clearInterval(pvTimer); }
+    if (!qv.classList.contains("hidden")) { qv.classList.add("hidden"); qiblaOff(); }
+    cur = "home";
   }
   function closeSettings() { const m = $id("settingsModal"); if (m && m.classList.contains("open")) m.classList.remove("open"); }
   function tab(t) {
@@ -127,27 +169,34 @@
     if (t === "settings") { if (!document.querySelector("#settingsModal.open")) openSettings(); syncNav(); return; }
     closeSettings();
     if (state.view !== "home") show("home");
+    closeViews();
     if (t === "prayer") {
       $id("home").classList.add("hidden"); pv.classList.remove("hidden"); cur = "prayer";
       renderPrayer(); clearInterval(pvTimer); pvTimer = setInterval(tickPrayer, 1000);
-      window.scrollTo(0, 0);
+    } else if (t === "qibla") {
+      $id("home").classList.add("hidden"); qv.classList.remove("hidden"); cur = "qibla";
+      qiblaOn();
     } else {
-      closePrayer(); $id("home").classList.remove("hidden"); renderHome(); window.scrollTo(0, 0);
+      $id("home").classList.remove("hidden"); renderHome();
     }
+    window.scrollTo(0, 0);
     syncNav();
   }
   window.__azTab = tab;
 
   // the page's own view changes (a session begins, Home from a session…) close the Prayer screen
   const show0 = window.show;
-  window.show = function (v) { closePrayer(); const r = show0.apply(this, arguments); syncNav(); return r; };
+  window.show = function (v) { closeViews(); const r = show0.apply(this, arguments); syncNav(); return r; };
   new MutationObserver(syncNav).observe($id("settingsModal"), { attributes: true, attributeFilter: ["class"] });
 
-  // the phone's Back button: the Prayer screen goes home; the rest as before
+  // the phone's Back button (or the Back swipe): what is on top first — the Tasbīḥ counter (open over any tab), a
+  // dialog, Settings, the list of adhkār — then the Prayer or Qibla tab goes home; at home the app steps aside
   const back0 = window.__azBack;
   window.__azBack = () => {
+    const tas = $id("tasbih");
+    if (tas && !tas.classList.contains("hidden")) return back0 ? back0() : false;
     if (document.querySelector(".modal.open") || ($id("drawer") && $id("drawer").classList.contains("open"))) return back0 ? back0() : false;
-    if (cur === "prayer") { tab("home"); return true; }
+    if (cur === "prayer" || cur === "qibla") { tab("home"); return true; }
     return back0 ? back0() : false;
   };
 
@@ -186,6 +235,27 @@
       cb.onchange = () => { setPref("hijriMaghrib", cb.checked); refresh(); };
       lab.append(cb, document.createTextNode(" " + L.hijriMaghrib));
       autoLabel.after(h, s, note, lab);
+    }
+  }
+
+  // ---------------------------------------------------------------- app bars on the Tasbīḥ and reading screens
+  function iconBtn(b, svg, label) { if (!b) return; b.className = "appIcon"; b.innerHTML = svg; b.setAttribute("aria-label", label); b.title = label; }
+  {
+    const back = $id("tBack");
+    if (back) {
+      iconBtn(back, ICON.back, L.back); back.classList.add("appBack");
+      back.after(mk("b", "appTitle", L.tasbih));
+      iconBtn($id("tReset"), ICON.reset, L.reset);
+      const minus = $id("tMinus"); if (minus) minus.className = "appPill";
+    }
+    const home = $id("btnHome"), title = $id("sTitle"), count = $id("sCount");
+    if (home && title && count) {
+      iconBtn(home, ICON.back, L.back); home.classList.add("appBack");
+      const box = mk("div", "appTitles"); home.after(box); box.append(title, count);
+      const smaller = $id("btnSmaller"), bigger = $id("btnBigger");
+      for (const [b, label] of [[smaller, L.smaller], [bigger, L.bigger]]) if (b) { b.className = "appIcon txt"; b.setAttribute("aria-label", label); }
+      iconBtn($id("btnFocus"), ICON.focus, L.focus);
+      iconBtn($id("btnList"), ICON.list, L.list);
     }
   }
 
@@ -231,6 +301,67 @@
       <path d="${d}" fill="none" stroke="currentColor" stroke-opacity=".4" stroke-width="1.4" stroke-dasharray="2 3" clip-path="url(#pvN)"/>${marks}${sun}</svg>`;
   }
   const setDone = (k) => { const l = itemsOf(k); return l.length > 0 && l.every((z) => isDone(z, k)); };
+
+  // the three times the Prophet ﷺ forbade prayer in (ʿUqbah ibn ʿĀmir, Muslim 831): as the sun rises until it is up,
+  // when it stands at its height until it passes the meridian, and as it sets. In minutes, after Ibn ʿUthaymīn
+  // (al-Sharḥ al-Mumtiʿ 4/88, 4/113-4): a spear's length is 10-12 minutes, so a quarter of an hour to be safe; the
+  // midday time about ten minutes before zawāl; and before sunset the same measure as after sunrise. Dhuhr here is the
+  // sun's transit (zawāl) itself, and Maghrib is sunset.
+  function avoidTimes(t) {
+    const m = 6e4;
+    return { rise: [+t.sunrise, +t.sunrise + 15 * m], zawal: [+t.dhuhr - 10 * m, +t.dhuhr], set: [+t.maghrib - 15 * m, +t.maghrib] };
+  }
+  function spanText(a, b) {                    // "11:37 – 11:47 AM": the AM/PM once when both share it
+    const x = fmtTime(new Date(a)), y = fmtTime(new Date(b)), sx = x.split(" "), sy = y.split(" ");
+    const one = sx.length > 1 && sx.length === sy.length && sx[sx.length - 1] === sy[sy.length - 1];
+    return `${one ? sx.slice(0, -1).join(" ") : x} – ${y}`;
+  }
+
+  // ---------------------------------------------------------------- a place guessed from the time zone: say so, once
+  function guessed() {
+    const s = state.settings || {}, c = typeof cityByTz === "function" ? cityByTz() : null;
+    return !!c && !pref("placeChecked", false) && Math.abs(Number(s.lat) - c[3]) < 1e-6 && Math.abs(Number(s.lng) - c[4]) < 1e-6;
+  }
+  function locCard(box) {
+    if (!box) return;
+    const show = guessed();
+    box.classList.toggle("hidden", !show);
+    if (!show || box.dataset.busy) return;
+    box.innerHTML = "";
+    const city = state.settings.place || CITY_NAME(cityByTz());
+    const row = mk("div", "row");
+    const use = mk("button", "pri", L.pl.use); use.type = "button";
+    use.onclick = () => { tick(); locate(box); };
+    const keep = mk("button", null, L.pl.keep(city)); keep.type = "button";
+    keep.onclick = () => { tick(); setPref("placeChecked", true); box.classList.add("hidden"); };
+    row.append(use, keep);
+    box.append(mk("p", null, L.pl.guess(city)), row);
+  }
+  function locate(box) {
+    const p = box.querySelector("p"); box.dataset.busy = "1"; if (p) p.textContent = L.pl.finding;
+    const fail = () => { delete box.dataset.busy; if (p) p.textContent = L.pl.fail; };
+    if (!navigator.geolocation) return fail();
+    // the phone's quick, rough fix first (Wi-Fi and cell towers); if it has none, the GPS
+    const ask = (high) => new Promise((ok, no) => navigator.geolocation.getCurrentPosition(ok, no,
+      { enableHighAccuracy: high, timeout: high ? 25000 : 10000, maximumAge: 600000 }));
+    ask(false).catch(() => ask(true)).then(async (pos) => {
+      try {
+        const la = pos.coords.latitude, lo = pos.coords.longitude, n = nearestCity(la, lo), was = cityByTz();
+        const name = n && n.d < 60 ? CITY_NAME(n.c) : L.q.myLoc;
+        const body = { place: name, lat: +la.toFixed(4), lng: +lo.toFixed(4), located: true };
+        if (n && n.d < 500 && (!was || was[2] !== n.c[2])) {            // another country: its usual method
+          const m = methodFor(n.c[2]), [fa, ia] = m.pair.split("/").map(Number);
+          Object.assign(body, { fajr_angle: fa, isha_angle: ia, asr_factor: m.asr });
+        }
+        const res = await (await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
+        if (res && res.settings) state.settings = res.settings;
+        setPref("placeChecked", true); remember(); delete box.dataset.busy;
+        window.azkarRemind && azkarRemind.sync(true);
+        renderTimes(); refresh(); if (cur === "qibla") qiblaOn();
+        window.toast && toast(L.pl.done(name), 3500);
+      } catch (_) { fail(); }
+    }, fail);
+  }
   let pvMinute = -1;
   function renderPrayer() {
     if (!state.date) return;
@@ -243,8 +374,15 @@
     $id("pvNName").textContent = nameOf(d.next.k, d.fri && !d.next.tomorrow);
     $id("pvNTime").textContent = fmtTime(d.next.t);
     $id("pvCd").textContent = hms(d.next.t - now);
-    const cp = currentPrayer(now), list = $id("pvList"); list.innerHTML = "";
-    for (const k of KEYS) {
+    const cp = currentPrayer(now), list = $id("pvList"), av = avoidTimes(t); list.innerHTML = "";
+    for (const k of ["fajr", "sunrise", "zawal", "dhuhr", "asr", "maghrib", "isha"]) {
+      if (k === "zawal") {                 // the sun at its height: no voluntary prayer until it passes the meridian (Dhuhr)
+        const z = av.zawal, inside = +now >= z[0] && +now < z[1];
+        const row = mk("div", "pvRow zaw" + (+now >= z[1] ? " past" : "") + (inside ? " warn" : ""));
+        const nm = mk("span", "n", L.names.zawal); nm.append(mk("em", null, inside ? `${L.noPrayer} · ${L.nowTag}` : L.noPrayer));
+        row.append(nm, mk("span", "t", spanText(z[0], z[1])), mk("span", "adh none"));
+        list.append(row); continue;
+      }
       const past = t[k] <= now, row = mk("div", "pvRow" + (past ? " past" : "") + (k === cp && now >= t.fajr ? " cur" : "") + (!d.next.tomorrow && d.next.k === k ? " next" : ""));
       const nm = mk("span", "n", nameOf(k, d.fri)); nm.dataset.tag = L.nextTag;
       row.append(nm, mk("span", "t", fmtTime(t[k])));
@@ -253,6 +391,16 @@
       if (k !== "sunrise") b.onclick = () => { tick(); beginSession(k); };
       row.append(b); list.append(row);
     }
+    const avoid = $id("pvAvoid"); avoid.innerHTML = "";
+    avoid.append(mk("h5", null, L.avoidTitle));
+    const rows = mk("div", "rows");
+    for (const k of ["rise", "zawal", "set"]) {
+      const w = av[k], row = mk("div", +now >= w[0] && +now < w[1] ? "now" : +now >= w[1] ? "past" : "");
+      row.append(mk("span", null, L.avoid[k]), mk("b", null, spanText(w[0], w[1])));
+      rows.append(row);
+    }
+    avoid.append(rows, mk("p", null, L.avoidSrc));
+    locCard($id("pvLoc"));
     const tm = new Date(now); tm.setDate(tm.getDate() + 1);
     const span = +prayerTimes(tm, state.settings).fajr - +t.maghrib;
     $id("pvNight").innerHTML = "";
@@ -269,6 +417,70 @@
     if (Math.floor(+now / 60000) !== pvMinute) { renderPrayer(); renderBar(); return; }
     const d = day(now); $id("pvCd").textContent = hms(d.next.t - now);
   }
+
+  // ---------------------------------------------------------------- the Qibla: great-circle bearing to the Kaʿbah,
+  // and the phone's compass (true north) turning the dial; Android hands __azHeading about 20 readings a second
+  const KAABA = [21.422487, 39.826206];
+  function qiblaOf(lat, lng) {
+    const p1 = lat * R, p2 = KAABA[0] * R, dl = (KAABA[1] - lng) * R;
+    const b = Math.atan2(Math.sin(dl), Math.cos(p1) * Math.tan(p2) - Math.sin(p1) * Math.cos(dl)) / R;
+    return (b + 360) % 360;
+  }
+  const dirOf = (b) => L.q.dirs[Math.round(b / 45) % 8];
+  let qb = 0, qOn = false, qShown = NaN, qAligned = false, qLast = 0, qWait = 0;
+  function rose() {
+    let g = `<circle class="ring" r="146"/>`;
+    for (let a = 0; a < 360; a += 5) {
+      const big = a % 30 === 0, r0 = big ? 131 : 139;
+      g += `<line class="${big ? "tk big" : "tk"}" x1="0" y1="${-r0}" x2="0" y2="-146" transform="rotate(${a})"/>`;
+    }
+    L.q.card.forEach((c, i) => {
+      g += `<text class="cd${i ? "" : " n"}" transform="rotate(${i * 90}) translate(0,-108)" text-anchor="middle" dominant-baseline="central">${c}</text>`;
+    });
+    g += `<line class="qline" x1="0" y1="0" x2="0" y2="-126" transform="rotate(${qb})"/>
+      <g transform="rotate(${qb}) translate(0,-146)"><g id="qbKaaba"><circle class="kb" r="18"/>
+      <rect class="cube" x="-9" y="-9" width="18" height="18" rx="2"/><rect class="band" x="-9" y="-4.5" width="18" height="3"/></g></g>`;
+    $id("qbRose").innerHTML = g;
+    upright(0);
+  }
+  // the Kaʿbah's little cube stays upright on the screen however the dial turns
+  const upright = (h) => { const k = $id("qbKaaba"); if (k) k.setAttribute("transform", `rotate(${(h - qb).toFixed(1)})`); };
+  function qiblaOn() {
+    const S = state.settings || {}, lat = Number(S.lat) || 0, lng = Number(S.lng) || 0;
+    qb = qiblaOf(lat, lng); qShown = NaN; qAligned = false; qLast = 0; qOn = true;
+    rose();
+    $id("qbRose").style.transform = "";
+    $id("qbDeg").textContent = `${Math.round(qb)}°`;
+    $id("qbFrom").textContent = `${L.q.from} · ${dirOf(qb)}`;
+    const km = Math.round(kmBetween(lat, lng, KAABA[0], KAABA[1]) / 10) * 10;
+    const meta = $id("qbMeta"); meta.innerHTML = "";
+    meta.append(document.createTextNode([L.q.dist(km.toLocaleString(L.loc)), S.place].filter(Boolean).join(" · ") + " · "), mk("u", null, L.change));
+    locCard($id("qbLoc"));
+    qv.classList.remove("on", "none");
+    let has = false;
+    try { has = N.hasCompass(); } catch (_) {}
+    if (!has) { qv.classList.add("none"); $id("qbTurn").textContent = ""; $id("qbHint").textContent = L.q.none(Math.round(qb), dirOf(qb)); return; }
+    $id("qbTurn").textContent = ""; $id("qbHint").textContent = L.q.reading;
+    try { N.compass(true, lat, lng); } catch (_) {}
+    clearTimeout(qWait);
+    qWait = setTimeout(() => { if (qOn && !qLast) { qv.classList.add("none"); $id("qbHint").textContent = L.q.none(Math.round(qb), dirOf(qb)); } }, 6000);
+  }
+  function qiblaOff() { qOn = false; clearTimeout(qWait); try { N.compass(false, 0, 0); } catch (_) {} }
+  $id("qbMeta").onclick = () => { tick(); tab("settings"); setTimeout(() => { const g = $id("btnGeo"); if (g) g.scrollIntoView({ block: "center" }); }, 250); };
+  window.__azHeading = (h, calib, tilt) => {
+    if (!qOn) return;
+    window.__azHeadingLast = h;
+    qLast = Date.now(); qv.classList.remove("none");
+    // the dial turns the short way round, however many times it passes north
+    qShown = isNaN(qShown) ? h : qShown + ((h - (qShown % 360) + 540) % 360) - 180;
+    $id("qbRose").style.transform = `rotate(${(-qShown).toFixed(1)}deg)`;
+    upright(qShown);
+    const delta = ((qb - h + 540) % 360) - 180, ok = Math.abs(delta) <= 3;
+    if (ok && !qAligned) { try { N.vibrate("[30,60,30]"); } catch (_) {} }
+    qAligned = ok; qv.classList.toggle("on", ok);
+    $id("qbTurn").textContent = ok ? L.q.facing : delta > 0 ? L.q.right(Math.round(delta)) : L.q.left(Math.round(-delta));
+    $id("qbHint").textContent = tilt ? L.q.flat : calib < 2 ? L.q.calib : L.q.hint;
+  };
 
   // ---------------------------------------------------------------- one place for both languages
   const PLACE = "azkar.app.place";

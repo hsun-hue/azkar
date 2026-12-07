@@ -4,7 +4,7 @@
 (() => {
   const N = window.AzkarNative;
   if (!N) return;
-  try { N.listening(false, "", "", ""); N.keepScreenOn(false); } catch (_) {}     // a fresh page: nothing listens yet
+  try { N.listening(false, "", "", ""); N.keepScreenOn(false); N.compass(false, 0, 0); } catch (_) {}     // a fresh page: nothing listens yet
   try { delete Navigator.prototype.serviceWorker; } catch (_) {}
 
   // vibration

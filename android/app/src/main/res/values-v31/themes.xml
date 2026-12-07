@@ -7,5 +7,6 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowSplashScreenBackground">@color/bg</item>
+        <item name="android:colorAccent">#33A37A</item>
     </style>
 </resources>

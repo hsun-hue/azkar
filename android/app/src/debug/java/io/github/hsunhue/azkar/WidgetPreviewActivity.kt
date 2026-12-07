@@ -24,7 +24,7 @@ class WidgetPreviewActivity : Activity() {
             setBackgroundColor(Color.rgb(44, 58, 86))
         }
         val d = getSharedPreferences("azkar", MODE_PRIVATE).getString("widget", null)?.let { JSONObject(it) }
-        val now = System.currentTimeMillis()
+        val now = intent.getLongExtra("now", 0L).takeIf { it > 0 } ?: System.currentTimeMillis()   // a set time, for checks
         val room = resources.configuration.screenWidthDp - 28       // as wide as asked, or as the screen allows
         val report = StringBuilder()
         fun shown(v: View, out: MutableList<String>) {

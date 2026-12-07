@@ -2,6 +2,7 @@ package io.github.hsunhue.azkar
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.SharedPreferences
@@ -12,11 +13,14 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.text.InputType
 import android.util.Log
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.webkit.ConsoleMessage
 import android.webkit.GeolocationPermissions
+import android.webkit.JsPromptResult
+import android.webkit.JsResult
 import android.webkit.PermissionRequest
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.ValueCallback
@@ -25,6 +29,7 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.EditText
 import android.widget.FrameLayout
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
@@ -36,9 +41,9 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.webkit.WebViewAssetLoader
-import org.json.JSONObject
 import java.util.Locale
 import kotlin.math.max
+import org.json.JSONObject
 
 /**
  * The app: the same pages as the web app (bundled, offline), in a WebView, with the phone's own pieces added:
@@ -67,6 +72,7 @@ class MainActivity : ComponentActivity() {
     private var fileCallback: ValueCallback<Array<Uri>>? = null
     private var saveText: String? = null
     private var bg = Color.rgb(20, 18, 16)
+    val compass by lazy { Compass(this) { js(it) } }
 
     private val micPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         pendingMic?.let { if (ok) it.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else it.deny() }
@@ -228,6 +234,21 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        override fun onJsAlert(view: WebView, url: String, message: String, result: JsResult): Boolean {
+            dialog(message, null, result, null, false)
+            return true
+        }
+
+        override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
+            dialog(message, null, result, null, true)
+            return true
+        }
+
+        override fun onJsPrompt(view: WebView, url: String, message: String, defaultValue: String?, result: JsPromptResult): Boolean {
+            dialog(message, defaultValue ?: "", null, result, true)
+            return true
+        }
+
         override fun onConsoleMessage(m: ConsoleMessage): Boolean {
             val level = if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) Log.ERROR else Log.INFO
             Log.println(level, "AzkarPage", "${m.message()} (${m.sourceId()}:${m.lineNumber()})")
@@ -258,14 +279,17 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         web.onResume()
+        compass.resume()
     }
 
     override fun onPause() {
         super.onPause()
+        compass.pause()
         if (!listening) web.onPause()
     }
 
     override fun onDestroy() {
+        compass.stop()
         if (listening) ListenService.stop(this)
         root.removeView(web)
         web.destroy()
@@ -280,6 +304,7 @@ class MainActivity : ComponentActivity() {
         prefs.edit().putString("edition", e).apply()
         if (listening) setListening(false, "", "", "")
         keepScreenOn(false)
+        compass.stop()
         web.loadUrl(startUrl(null))
     }
 
@@ -339,6 +364,17 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** one notification channel's own page (its sound, for instance) */
+    fun openChannelSettings(id: String) {
+        Notify.channels(this)
+        try {
+            startActivity(Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName).putExtra(Settings.EXTRA_CHANNEL_ID, id))
+        } catch (_: ActivityNotFoundException) {
+            openNotificationSettings()
+        }
+    }
+
     fun openExactSettings() {
         if (Build.VERSION.SDK_INT >= 31) try {
             startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
@@ -359,6 +395,35 @@ class MainActivity : ComponentActivity() {
     }
 
     fun has(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    /** the page's alert(), confirm() and prompt(), as the phone's own dialog */
+    private fun dialog(message: String, field: String?, result: JsResult?, promptResult: JsPromptResult?, cancel: Boolean) {
+        val ar = edition() == "ar"
+        val input = field?.let {
+            EditText(this).apply {
+                setText(it)
+                setSelectAllOnFocus(true)
+                inputType = if (it.isNotEmpty() && it.all(Char::isDigit)) InputType.TYPE_CLASS_NUMBER else InputType.TYPE_CLASS_TEXT
+            }
+        }
+        var answered = false
+        val b = AlertDialog.Builder(this).setMessage(message)
+            .setPositiveButton(if (ar) "حسنًا" else "OK") { _, _ ->
+                answered = true
+                if (promptResult != null) promptResult.confirm(input?.text?.toString() ?: "") else result?.confirm()
+            }
+        if (input != null) {
+            val pad = (20 * resources.displayMetrics.density).toInt()
+            b.setView(FrameLayout(this).apply { setPadding(pad, 0, pad, 0); addView(input) })
+        }
+        if (cancel) b.setNegativeButton(if (ar) "إلغاء" else "Cancel", null)
+        b.setOnDismissListener { if (!answered) { promptResult?.cancel(); result?.cancel() } }
+        try {
+            b.show()
+        } catch (_: Exception) {
+            promptResult?.cancel(); result?.cancel()
+        }
+    }
 
     fun js(code: String) = runOnUiThread { if (!isDestroyed) web.evaluateJavascript(code, null) }
 

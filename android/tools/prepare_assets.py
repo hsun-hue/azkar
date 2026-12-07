@@ -35,6 +35,12 @@ EDITIONS = {
             "started": "(next) => `Reminders on${next ? ` — next: ${next}` : \"\"}`",
             "testSent": '"A test reminder is on its way — in about five seconds"',
             "stopped": '"Reminders off"',
+            "jumuah": '"Jumuʿah"',
+            "adhanTitle": "(name) => `It's time for ${name}`",
+            "adhanBody": "(time, place) => [time, place].filter(Boolean).join(\" · \")",
+            "adhanSwitch": '"Notify me as each prayer\'s time comes in"',
+            "adhanSoundNote": '"Its sound can be an adhān you have on the phone:"',
+            "adhanSound": '"choose the sound"',
         },
     },
     "ar": {
@@ -53,6 +59,12 @@ EDITIONS = {
             "started": "(next) => `تم تفعيل التذكير${next ? ` — التالي: ${next}` : \"\"}`",
             "testSent": '"سيصلك تذكير تجريبي بعد نحو خمس ثوانٍ"',
             "stopped": '"أُوقف التذكير"',
+            "jumuah": '"الجمعة"',
+            "adhanTitle": "(name) => `حان وقت صلاة ${name}`",
+            "adhanBody": "(time, place) => [time, place].filter(Boolean).join(\" · \")",
+            "adhanSwitch": '"نبّهيني عند دخول وقت كل صلاة"',
+            "adhanSoundNote": '"يمكن أن يكون صوته أذانًا على هاتفك:"',
+            "adhanSound": '"اختاري الصوت"',
         },
     },
 }
@@ -107,6 +119,14 @@ def patch_page(ed, cfg):
     # if the page is ever slowed in the background, the microphone itself keeps the listener fed
     s = once(s, "me.pending.push(Float32Array.from(out));",
              "me.pending.push(Float32Array.from(out));\n      if (window.AzkarNative && me.started && document.hidden && !me.inflight && me.pending.reduce((a, c) => a + c.length, 0) >= 4000) sendLocal();", f)
+    # the Tasbīḥ counter counts a tap that lifts where it landed: Android's Back swipe starts at the screen's edge, and
+    # its touch is taken back (pointercancel), so it no longer counts on its way out
+    s = once(s, 'document.getElementById("tPad").addEventListener("pointerdown", (e) => { if (e.isPrimary) count(1); });',
+             '{ const pad = document.getElementById("tPad"); let down = null;\n'
+             '    const end = () => { down = null; pad.classList.remove("press"); };\n'
+             '    pad.addEventListener("pointerdown", (e) => { if (!e.isPrimary) return; down = { id: e.pointerId, x: e.clientX, y: e.clientY }; pad.classList.add("press"); });\n'
+             '    pad.addEventListener("pointercancel", end);\n'
+             '    pad.addEventListener("pointerup", (e) => { const d = down; end(); if (d && d.id === e.pointerId && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 24) count(1); }); }', f)
     # Settings: the app's language (each edition is its own page, with its own counts)
     en_cls, ar_cls = ("sm pri", "sm") if ed == "en" else ("sm", "sm pri")
     section = (
