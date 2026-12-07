@@ -94,7 +94,15 @@ def wait_engine(p, timeout):
         try:
             e = engine(p)
         except Exception as ex:
-            e = {"error": None, "note": repr(ex)[:80]}
+            # the emulator sometimes restarts Google Play Services soon after it boots, and Android ends apps
+            # using its fonts with it: open the app again and keep waiting (an interrupted download starts over)
+            log("page lost:", repr(ex)[:100], "— reopening the app")
+            notes.append("(app reopened)")
+            if not adb("shell", "pidof", PKG).strip():
+                adb("shell", "am", "start", "-W", "-n", ACT)
+            if p.connect(timeout=90):
+                p.wait("typeof state !== 'undefined' && !!state.date", 60)
+            continue
         n = e.get("note") or ""
         if n and (not notes or notes[-1] != n.split(" — ")[0]):
             notes.append(n.split(" — ")[0])
