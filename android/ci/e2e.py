@@ -306,6 +306,23 @@ def main():
     p2.js("AzkarNative.setEdition('en')")
     time.sleep(3)
 
+    # ---- a kept part damaged on purpose: noticed as it is read, removed, downloaded again; the listener still starts
+    part = MANIFEST["parts"][1]["file"]
+    adb("shell", "am", "force-stop", PKG)
+    adb("shell", f"run-as {PKG} sh -c \"printf 'damaged-on-purpose' | dd of=files/model/{part} bs=1 seek=4000000 conv=notrunc 2>/dev/null\"")
+    bad, seen = model_sums()
+    check(bad == [part], "test set-up: one kept part damaged on purpose", seen)
+    adb("logcat", "-c")
+    adb("shell", "am", "start", "-W", "-n", ACT)
+    p = Page()
+    p.connect()
+    p.wait("typeof state !== 'undefined' && !!state.date", 60)
+    e, secs, notes = wait_engine(p, 600)
+    bad, seen = model_sums()
+    check(e.get("ready") and any("Downloading" in n for n in notes) and not bad,
+          "a damaged kept part is noticed, downloaded again, and the listener still starts",
+          f"{secs:.1f}s, notes {notes}, error {e.get('error')}, sums {seen}, log {model_log()}")
+
 
 try:
     main()

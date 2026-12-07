@@ -212,7 +212,8 @@ private class TeeStream(
 
 /**
  * Serves a kept part to the page and checks it again on the way: a copy that no longer matches its SHA-256 is
- * removed, so the page's next try downloads it afresh instead of failing every time.
+ * removed and its read fails, so the page reads the model again and the part downloads afresh, instead of the
+ * listener running on a damaged model, or failing on every start.
  */
 private class CheckedFile(private val f: File, private val sha256: String) : InputStream() {
     private val src = FileInputStream(f)
@@ -237,6 +238,7 @@ private class CheckedFile(private val f: File, private val sha256: String) : Inp
             if (n == size && ModelHandler.hex(md.digest()) != sha256) {
                 Log.w(TAG, "${f.name} on the phone does not match its SHA-256; removed, to be downloaded again")
                 f.delete()
+                throw IOException("${f.name}: the kept copy is damaged")   // the page's read fails, and it reads again
             }
         }
         return r

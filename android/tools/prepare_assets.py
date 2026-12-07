@@ -144,7 +144,11 @@ def patch_listener(ed, cfg):
     s = once(s, 'if (op === "load") { load(arg.base);', 'if (op === "load") { NOCACHE = !!arg.nocache; load(arg.base);', f)
     # the app checks its kept copy of the model as it reads it and drops one that no longer matches: if the model
     # will not open, read it once more (the damaged part downloads again) instead of failing every time
-    s = once(s, "const { buf, man } = await modelBytes(base);", "let { buf, man } = await modelBytes(base);", f)
+    s = once(s, "const { buf, man } = await modelBytes(base);",
+             "let got;\n"
+             "    try { got = await modelBytes(base); }\n"
+             "    catch (e) { if (!NOCACHE) throw e; got = await modelBytes(base); }\n"
+             "    let { buf, man } = got; got = null;", f)
     s = once(s, 'sess = await ort.InferenceSession.create(buf, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });',
              'const OPTS = { executionProviders: ["wasm"], graphOptimizationLevel: "all" };\n'
              '    try { sess = await ort.InferenceSession.create(buf, OPTS); }\n'
