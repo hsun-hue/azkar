@@ -57,13 +57,14 @@
   // the bars around the page take its background (dark or light theme)
   const bars = () => {
     try {
-      const m = getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g);
+      const top = document.documentElement.classList.contains("app") && document.getElementById("top");
+      const m = getComputedStyle(top || document.body).backgroundColor.match(/[\d.]+/g);
       if (m && m.length >= 3) N.setBars(Math.round(+m[0]), Math.round(+m[1]), Math.round(+m[2]));
     } catch (_) {}
   };
   addEventListener("DOMContentLoaded", () => {
     bars();
-    new MutationObserver(() => setTimeout(bars, 50)).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme", "class"] });
+    new MutationObserver(() => { setTimeout(bars, 60); setTimeout(bars, 450); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     const browser = document.querySelector('#sEngine option[value="browser"]');    // no Chrome speech inside the app
     if (browser) browser.remove();
   });

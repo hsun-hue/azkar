@@ -7,4 +7,9 @@
     <string name="ch_listening_desc">يظهر أثناء العدّ بالاستماع، ولو كانت الشاشة مطفأة</string>
     <string name="listening">يستمع</string>
     <string name="stop">إيقاف</string>
+    <string name="widget_prayer">مواقيت الصلاة</string>
+    <string name="widget_prayer_desc">الصلاة التالية مع العدّ التنازلي، والتاريخ الهجري، ومواقيت اليوم</string>
+    <string name="widget_adhkar">أذكار اليوم</string>
+    <string name="widget_adhkar_desc">أذكارك اليوم؛ اضغطي على أحدها لتبدئي</string>
+    <string name="widget_open">افتحي التطبيق مرة لتظهر المواقيت</string>
 </resources>

@@ -94,6 +94,9 @@ def patch_page(ed, cfg):
     f = cfg["dst"] / "index.html"
     s = f.read_text(encoding="utf-8")
     s = once(s, "<head>\n", '<head>\n<script src="/native.js"></script>\n', f)
+    s = once(s, "</head>", '<link rel="stylesheet" href="/app.css">\n</head>', f)
+    s = once(s, '<script src="remind.js"></script>', '<script src="remind.js"></script>\n<script src="/app.js"></script>', f)
+    s = once(s, 'content="width=device-width, initial-scale=1"', 'content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"', f)
     # the screen-off listener: Android's foreground service from the moment the microphone is on, until listening stops
     s = once(s, "  const ctx = new (window.AudioContext || window.webkitAudioContext)();\n  await ctx.audioWorklet.addModule(",
              "  if (window.AzkarNative) AzkarNative.listening(true, PERIOD_NAME[state.period] || document.title, "
@@ -180,7 +183,8 @@ def main():
     (OUT / "model").mkdir()
     for name in ("manifest.json", "LICENSE"):
         shutil.copy2(REPO / "model" / name, OUT / "model" / name)
-    shutil.copy2(TOOLS / "native.js", OUT / "native.js")
+    for name in ("native.js", "app.js", "app.css"):
+        shutil.copy2(TOOLS / name, OUT / name)
     files = [p for p in OUT.rglob("*") if p.is_file()]
     print(f"prepare_assets: {len(files)} files, {sum(p.stat().st_size for p in files) / 1e6:.1f} MB in {OUT.relative_to(ANDROID)}")
 

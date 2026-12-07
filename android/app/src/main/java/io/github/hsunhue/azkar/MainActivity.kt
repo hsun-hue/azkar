@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity() {
         const val SITE = "https://hsun-hue.github.io/azkar/"
         const val ACTION_STOP_LISTENING = "io.github.hsunhue.azkar.STOP_LISTENING"
         const val EXTRA_GO = "go"
+        const val EXTRA_TAB = "tab"
         private const val TAG = "Azkar"
     }
 
@@ -128,9 +129,10 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() = back()
         })
 
-        web.loadUrl(startUrl(goOf(intent)))
+        web.loadUrl(startUrl(goOf(intent), tabOf(intent)))
         ModelHandler.tidy(this)
         Reminders.schedule(this)
+        Widgets.refresh(this)
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -247,9 +249,11 @@ class MainActivity : ComponentActivity() {
             return
         }
         goOf(intent)?.let { js("location.hash = '#go=$it'") }
+        tabOf(intent)?.let { js("window.__azTab && window.__azTab('$it')") }
     }
 
     private fun goOf(i: Intent?): String? = i?.getStringExtra(EXTRA_GO)?.takeIf { Regex("^[a-z]{2,12}$").matches(it) }
+    private fun tabOf(i: Intent?): String? = i?.getStringExtra(EXTRA_TAB)?.takeIf { it in setOf("home", "prayer") }
 
     override fun onResume() {
         super.onResume()
@@ -279,8 +283,8 @@ class MainActivity : ComponentActivity() {
         web.loadUrl(startUrl(null))
     }
 
-    fun startUrl(go: String?): String =
-        "https://$HOST/" + (if (edition() == "ar") "ar/" else "") + (if (go != null) "#go=$go" else "")
+    fun startUrl(go: String?, tab: String? = null): String =
+        "https://$HOST/" + (if (edition() == "ar") "ar/" else "") + (if (go != null) "#go=$go" else if (tab != null) "#tab=$tab" else "")
 
     fun setListening(on: Boolean, title: String, text: String, stop: String) {
         if (!on && !listening) return

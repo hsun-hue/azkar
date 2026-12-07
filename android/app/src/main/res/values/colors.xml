@@ -2,4 +2,15 @@
 <resources>
     <color name="bg">#141210</color>
     <color name="icon_bg">#141210</color>
+    <!-- the app's own palette (dark), for the widgets -->
+    <color name="w_bg">#F2151310</color>
+    <color name="w_line">#2D2821</color>
+    <color name="w_raise">#1C1915</color>
+    <color name="w_ink">#EDE6D8</color>
+    <color name="w_dim">#9B9184</color>
+    <color name="w_faint">#6A625A</color>
+    <color name="w_teal">#33A37A</color>
+    <color name="w_teal_soft">#2433A37A</color>
+    <color name="w_teal_d">#1F6A50</color>
+    <color name="w_gold">#D6B46F</color>
 </resources>

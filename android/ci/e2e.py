@@ -118,7 +118,31 @@ def main():
     check(files.count(".part") == 3 and ".tmp" not in files, "model kept in the app's own files", files.strip().replace("\n", " | "))
     if p.js("!!document.getElementById('btnLocOk') && !document.getElementById('btnLocOk').closest('.hidden')"):
         p.js("document.getElementById('btnLocOk').click()")
+    time.sleep(1)
     shot("01_home")
+
+    # ---- the app shell: app bar and bottom bar, the Prayer screen, the widgets
+    check(p.js("document.documentElement.classList.contains('app') && !!document.getElementById('appNav') && !!document.getElementById('appHijri').textContent"),
+          "app shell: app bar (Hijri date, next prayer) and bottom bar", p.js("[document.getElementById('appHijri').textContent, document.getElementById('appNext').textContent]"))
+    p.js("document.querySelector('#appNav [data-tab=prayer]').click()")
+    time.sleep(1.5)
+    pv = p.js("[document.getElementById('pvHijri').textContent, document.getElementById('pvNName').textContent, document.getElementById('pvCd').textContent, document.querySelectorAll('#pvList .pvRow').length, !!document.querySelector('#pvArcBox svg')]")
+    check(pv and re.search(r"\d{4} AH$", pv[0]) and re.match(r"^\d+:\d\d:\d\d$", pv[2]) and pv[3] == 6 and pv[4],
+          "Prayer screen: Hijri date, sun path, next prayer with a live countdown, six times", pv)
+    shot("06_prayer")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    check(p.js("document.getElementById('prayerView').classList.contains('hidden') && !document.getElementById('home').classList.contains('hidden')"), "Back from the Prayer screen goes home")
+    prefs = adb("shell", "run-as", PKG, "cat", "shared_prefs/azkar.xml")
+    check('name="widget"' in prefs, "widget data handed to the phone", f"{len(prefs)} bytes of prefs")
+    adb("shell", "am", "start", "-W", "-n", f"{PKG}/io.github.hsunhue.azkar.WidgetPreviewActivity")
+    time.sleep(3)
+    shot("07_widgets")
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+    ui = " | ".join(t for t in re.findall(r'text="([^"]*)"', adb("shell", "cat", "/sdcard/ui.xml")) if t)
+    check("FAILED" not in ui and " AH" in ui and "Fajr" in ui, "widgets draw on the phone (prayer times, today's adhkār)", ui[:400])
+    adb("shell", "am", "start", "-W", "-n", ACT)
+    time.sleep(2)
 
     # ---- reminders: permission (granted at install), the alarm, a test notification
     check(p.js("AzkarNative.notifPermission()") == "granted", "notification permission seen by the page")
@@ -153,6 +177,8 @@ def main():
     check(p.js("!document.querySelector('.modal.open')"), "Back button closes Settings")
 
     # ---- a session, counted with the screen off
+    p.js("window.__azTab && __azTab('home')")
+    time.sleep(0.5)
     p.js("""(() => {
       localStorage.setItem('az_automic', 'false');
       navigator.mediaDevices.getUserMedia = async () => {          // the test recording stands in for the microphone
@@ -236,8 +262,13 @@ def main():
     check(e.get("ready"), "Arabic listener ready", f"{secs:.1f}s, error {e.get('error')}")
     if p2.js("!!document.getElementById('btnLocOk') && !document.getElementById('btnLocOk').closest('.hidden')"):
         p2.js("document.getElementById('btnLocOk').click()")
-    time.sleep(1)
+    time.sleep(2)
     shot("05_arabic_home")
+    same = p2.js("(() => { const en = JSON.parse(localStorage.getItem('azkar.store.v1') || '{}').settings || {}; return [Number(state.settings.lat).toFixed(3), Number(en.lat).toFixed(3), state.settings.place]; })()")
+    check(same and same[0] == same[1], "Arabic side uses the place set on the English side", same)
+    p2.js("document.querySelector('#appNav [data-tab=prayer]').click()")
+    time.sleep(1.5)
+    shot("08_arabic_prayer")
     p2.js("AzkarNative.setEdition('en')")
     time.sleep(3)
 

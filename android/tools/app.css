@@ -1,0 +1,108 @@
+/* The Android app's shell (only in the app; the website is unchanged). Same colours and cards; app habits instead of
+   web ones: an app bar with the Hijri date and the next prayer, a bottom bar, a Prayer screen, full-screen Settings with
+   switches, press feedback instead of tap flashes, no text selection outside fields. */
+html.app{-webkit-tap-highlight-color:transparent}
+html.app body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior-x:none}
+html.app input,html.app textarea{-webkit-user-select:text;user-select:text}
+html.app button,html.app .pchip,html.app .day,html.app .btnlike{touch-action:manipulation}
+html.app button:not(.ring):not(.micbtn):active,html.app .btnlike:active{transform:scale(.96);filter:brightness(1.12)}
+html.app button{transition:transform .12s ease,filter .12s ease,background-color .2s,border-color .2s,color .2s}
+html.app .pcard{border-radius:20px}
+html.app .locbanner{border-radius:18px}
+
+/* ---------- app bar ---------- */
+html.app #top{height:60px;padding:0 1rem;gap:.7rem;border-bottom:1px solid var(--line);background:var(--panel)}
+html.app #times,html.app #btnTheme,html.app #btnSettings,html.app #dateLabel,html.app #engineDot>span{display:none}
+html.app #brand{flex-direction:column;align-items:flex-start;gap:0;min-width:0;flex:1}
+html.app #brand b{font-size:1.2rem;font-weight:650;line-height:1.15}
+html.app #appHijri{display:block!important;font-size:.76rem;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;line-height:1.3}
+html.app #engineDot{order:2}
+html.app #engineDot i{width:8px;height:8px}
+#appNext{display:none}
+html.app #appNext{order:1;display:flex;flex-direction:column;align-items:flex-end;gap:0;background:var(--raise);border:1px solid var(--line);border-radius:14px;padding:.32rem .75rem;line-height:1.2;max-width:55%}
+html.app #appNext b{font-size:.84rem;font-weight:600;color:var(--ink);white-space:nowrap}
+html.app #appNext small{font-size:.72rem;color:var(--teal);white-space:nowrap;font-variant-numeric:tabular-nums}
+html[dir=rtl].app #appNext{align-items:flex-start}
+
+/* ---------- bottom bar ---------- */
+#appNav{display:none}
+html.app #appNav{display:flex;position:fixed;left:0;right:0;bottom:0;height:68px;z-index:55;background:var(--panel);border-top:1px solid var(--line)}
+html.app.nonav #appNav,html.app.kb #appNav{display:none}
+html.app main{padding-bottom:calc(68px + 1.6rem)}
+html.app.nonav main{padding-bottom:2rem}
+#appNav button{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.22rem;background:none;border:0;border-radius:0;padding:0;color:var(--dim);font-size:.72rem;font-weight:500;letter-spacing:.01em}
+#appNav button:active{transform:none;filter:none}
+#appNav .ic{width:58px;height:30px;border-radius:15px;display:grid;place-items:center;transition:background-color .25s,color .25s}
+#appNav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#appNav button.on{color:var(--ink)}
+#appNav button.on .ic{background:var(--teal-soft);color:var(--teal)}
+
+/* ---------- views come in gently ---------- */
+@keyframes appIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes appUp{from{opacity:.4;transform:translateY(24px)}to{opacity:1;transform:none}}
+html.app #home:not(.hidden),html.app #prayerView:not(.hidden),html.app #summary:not(.hidden){animation:appIn .24s ease-out}
+html.app #session:not(.hidden) .reader{animation:appIn .24s ease-out}
+@media (prefers-reduced-motion:reduce){html.app *{animation:none!important;transition:none!important}}
+
+/* ---------- home ---------- */
+html.app #home>p.homenote:not(#engNote){display:none}
+html.app .tcard{border-radius:20px}
+
+/* ---------- Settings: a full screen of its own ---------- */
+html.app .modal{inset:0 0 68px 0;padding:0;background:var(--bg);align-items:stretch;justify-content:stretch;z-index:50}
+html.app.kb .modal{bottom:0}
+html.app .modal.open .mbox{animation:appUp .24s ease-out}
+html.app .mbox{max-width:none;max-height:none;height:100%;border:0;border-radius:0;padding:0 1.1rem 0;background:var(--bg)}
+html.app .mbox>h3{position:sticky;top:0;z-index:3;margin:0 -1.1rem .4rem;padding:0 1rem;height:60px;display:flex;align-items:center;gap:.6rem;background:var(--panel);border-bottom:1px solid var(--line);font-size:1.15rem;font-weight:650}
+html.app .mbox>h3 .appBack{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:none;border:0;padding:0;color:var(--ink)}
+html.app .mbox>h3 .appBack svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+html[dir=rtl].app .mbox>h3 .appBack svg{transform:scaleX(-1)}
+html.app .mbox h4{margin:1.5rem 0 .4rem;font-size:.74rem;color:var(--gold);opacity:.9}
+html.app .mact{position:sticky;bottom:0;z-index:3;margin:1.2rem -1.1rem 0;padding:.75rem 1.1rem;background:var(--panel);border-top:1px solid var(--line)}
+html.app .mact button{flex:1;padding:.75rem;font-size:.95rem;border-radius:14px}
+html.app .fld select,html.app .fld input:not([type=checkbox]),html.app .locrow input{min-height:46px;border-radius:12px;font-size:.95rem}
+html.app .bkrow button,html.app .btnlike{padding:.6rem 1rem;border-radius:12px;font-size:.86rem}
+
+/* switches instead of checkboxes */
+html.app label.chk{flex-direction:row-reverse;justify-content:space-between;gap:1rem;margin:0;padding:.75rem 0;font-size:.92rem;line-height:1.35;border-bottom:1px solid color-mix(in srgb,var(--line) 60%,transparent)}
+html.app input[type=checkbox]{-webkit-appearance:none;appearance:none;flex:none;position:relative;width:48px;height:28px;margin:0;border-radius:14px;background:var(--hi);border:2px solid var(--line);cursor:pointer;transition:background-color .2s,border-color .2s}
+html.app input[type=checkbox]::before{content:"";position:absolute;top:3px;inset-inline-start:3px;width:18px;height:18px;border-radius:50%;background:var(--dim);transition:transform .2s,background-color .2s}
+html.app input[type=checkbox]:checked{background:var(--teal);border-color:var(--teal)}
+html.app input[type=checkbox]:checked::before{transform:translateX(20px);background:#fff}
+html[dir=rtl].app input[type=checkbox]:checked::before{transform:translateX(-20px)}
+
+/* segmented choice (appearance, Hijri adjustment) */
+.appSeg{display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:14px;background:var(--raise)}
+.appSeg button{flex:1;border:0;background:transparent;border-radius:10px;padding:.55rem .4rem;font-size:.86rem;color:var(--dim)}
+.appSeg button.on{background:var(--teal);color:#fff;font-weight:600}
+.appNote{font-size:.75rem;color:var(--faint);margin:.35rem 0 0}
+
+/* ---------- Prayer screen ---------- */
+#prayerView{display:flex;flex-direction:column;gap:1rem}
+#prayerView.hidden{display:none}
+.pvHead{text-align:center;padding:.4rem 0 0}
+.pvHijri{font-size:1.32rem;font-weight:650;color:var(--gold);letter-spacing:.005em}
+.pvGreg{font-size:.86rem;color:var(--dim);margin-top:.15rem}
+.pvHero{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:1rem 1rem 1.15rem;display:flex;flex-direction:column;align-items:center;gap:.2rem;overflow:hidden}
+.pvArc{display:block;width:100%;height:auto;margin:0 0 .4rem;color:var(--dim);overflow:visible}
+.pvNext{font-size:.78rem;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:600}
+.pvNName{font-size:1.7rem;font-weight:650;line-height:1.15}
+.pvNTime{font-size:1rem;color:var(--dim);font-variant-numeric:tabular-nums}
+.pvCd{font-size:2.4rem;font-weight:300;color:var(--teal);font-variant-numeric:tabular-nums;line-height:1.1;margin-top:.25rem;direction:ltr}
+.pvList{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:.35rem .5rem}
+.pvRow{display:flex;align-items:center;gap:.7rem;padding:.7rem .65rem;border-radius:14px;border:1px solid transparent}
+.pvRow+.pvRow{margin-top:2px}
+.pvRow .n{flex:1;font-size:1rem;font-weight:550}
+.pvRow .t{font-size:1rem;font-variant-numeric:tabular-nums;color:var(--ink)}
+.pvRow.past .n,.pvRow.past .t{color:var(--faint)}
+.pvRow.cur{border-color:var(--teal-d);background:var(--teal-soft)}
+.pvRow.next .n::after{content:attr(data-tag);margin-inline-start:.5rem;font-size:.68rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);vertical-align:.12em}
+.pvRow .adh{min-width:5.6rem;padding:.42rem .6rem;border-radius:11px;font-size:.78rem;background:var(--raise)}
+.pvRow .adh.done{color:var(--teal);border-color:var(--teal-d);background:transparent}
+.pvRow .adh.none{visibility:hidden}
+.pvNight{display:flex;gap:.6rem}
+.pvNight div{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:.7rem .8rem}
+.pvNight small{display:block;font-size:.72rem;color:var(--faint)}
+.pvNight b{font-size:1rem;font-weight:550;font-variant-numeric:tabular-nums}
+.pvMeta{width:100%;text-align:center;white-space:normal;background:none;border:0;color:var(--faint);font-size:.78rem;padding:.4rem;line-height:1.5}
+.pvMeta u{color:var(--teal);text-decoration:none}

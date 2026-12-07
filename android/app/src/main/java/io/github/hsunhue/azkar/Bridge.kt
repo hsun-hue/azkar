@@ -7,6 +7,7 @@ import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import android.view.HapticFeedbackConstants
 import android.view.View
 import android.webkit.JavascriptInterface
 import android.webkit.WebView
@@ -36,6 +37,8 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun openExactSettings() = ui { a.openExactSettings() }
     @JavascriptInterface fun setReminders(json: String): Boolean = Reminders.set(a, json)
     @JavascriptInterface fun testReminder(json: String) = Reminders.test(a, json)
+    @JavascriptInterface fun setWidgetData(json: String) = Widgets.save(a, json)
+    @JavascriptInterface fun haptic() = ui { a.web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
 
     companion object {
         /** "granted", "default" (never asked yet) or "denied", as the web's Notification.permission */

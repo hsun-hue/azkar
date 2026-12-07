@@ -7,4 +7,9 @@
     <string name="ch_listening_desc">Shown while a session counts by listening, also with the screen off</string>
     <string name="listening">Listening</string>
     <string name="stop">Stop</string>
+    <string name="widget_prayer">Prayer times</string>
+    <string name="widget_prayer_desc">The next prayer with a countdown, the Hijri date and today\'s times</string>
+    <string name="widget_adhkar">Today\'s adhkār</string>
+    <string name="widget_adhkar_desc">Your adhkār today; tap one to begin it</string>
+    <string name="widget_open">Open Azkar once to show the times</string>
 </resources>
