@@ -1,6 +1,6 @@
 // Offline app shell + the headers that let the listener use several cores (cross-origin isolation).
-const VERSION = "azkar-ar-f2d61c8d6277";
-const SHELL = ["./", "index.html", "backend.js", "listener.js", "azkar.json", "manifest.webmanifest", "../model/manifest.json", "../model/LICENSE", "../ort/ort.wasm.min.mjs", "../ort/ort-wasm-simd-threaded.mjs", "../ort/ort-wasm-simd-threaded.wasm", "fonts/hafs.woff2", "fonts/p1.woff2", "fonts/p42.woff2", "fonts/p49.woff2", "fonts/p603.woff2", "fonts/p604.woff2", "fonts/plex-ar-400.woff2", "fonts/plex-ar-600.woff2", "icons/apple-180.png", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
+const VERSION = "azkar-ar-9655f78765f4";
+const SHELL = ["./", "index.html", "backend.js", "listener.js", "remind.js", "azkar.json", "manifest.webmanifest", "../model/manifest.json", "../model/LICENSE", "../ort/ort.wasm.min.mjs", "../ort/ort-wasm-simd-threaded.mjs", "../ort/ort-wasm-simd-threaded.wasm", "fonts/hafs.woff2", "fonts/p1.woff2", "fonts/p42.woff2", "fonts/p49.woff2", "fonts/p603.woff2", "fonts/p604.woff2", "fonts/plex-ar-400.woff2", "fonts/plex-ar-600.woff2", "icons/apple-180.png", "icons/badge-96.png", "icons/icon-192.png", "icons/icon-512.png", "icons/maskable-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
@@ -38,5 +38,32 @@ self.addEventListener("fetch", (e) => {
     } catch (err) {
       return new Response("Offline", { status: 503 });
     }
+  })());
+});
+
+// ---- prayer reminders, sent by the reminder server (remind.js, push/)
+const R = {
+  lang: "ar", dir: "rtl",
+  title: { fajr: "بعد صلاة الفجر", dhuhr: "بعد صلاة الظهر", asr: "بعد صلاة العصر", maghrib: "بعد صلاة المغرب", isha: "بعد صلاة العشاء", test: "الأذكار" },
+  body: { fajr: "أذكار ما بعد الصلاة، ثم أذكار الصباح.", asr: "أذكار ما بعد الصلاة، ثم أذكار المساء.", test: "التذكير يعمل.", other: "حان وقت أذكار ما بعد الصلاة." },
+};
+const mine = (url) => url.startsWith(self.registration.scope) && !(R.lang === "en" && url.startsWith(self.registration.scope + "ar/"));
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) {}
+  const k = d && d.k in R.title ? d.k : "";
+  e.waitUntil(self.registration.showNotification(R.title[k] || R.title.test, {
+    body: R.body[k] || R.body.other, tag: "azkar-" + (k || "reminder"), renotify: true,
+    icon: "icons/icon-192.png", badge: "icons/badge-96.png", lang: R.lang, dir: R.dir,
+    timestamp: (d && d.t) || Date.now(), data: { go: k && k !== "test" ? k : "" },
+  }));
+});
+self.addEventListener("notificationclick", (e) => {
+  e.notification.close();
+  const go = (e.notification.data || {}).go || "";
+  e.waitUntil((async () => {
+    const wins = (await self.clients.matchAll({ type: "window", includeUncontrolled: true })).filter((c) => mine(c.url));
+    if (wins.length) { await wins[0].focus(); if (go) wins[0].postMessage({ go }); return; }
+    await self.clients.openWindow(new URL("./" + (go ? "#go=" + go : ""), self.registration.scope).href);
   })());
 });

@@ -13,6 +13,13 @@ only there). A day's adhkār run until 3 am, so a late ʿIshāʾ or bedtime set 
 
 Counts and history stay on the device (Settings → Backup to save or restore them).
 
+## Reminders
+A notification some minutes after each prayer (10 by default), the Fajr and ʿAṣr ones with the morning and evening
+adhkār; on by default, turned off or timed in Settings → Reminders. Tapping one opens that prayer's adhkār, and a
+prayer whose adhkār are already done gets no reminder. A web app can't wake itself while it is closed, so the reminders
+come from a small push server (`push/`, a Cloudflare Worker): each phone sends it only the times of its next reminders
+and the push address its browser gives it. On iPhone, reminders need the app added to the Home Screen.
+
 ## Sharing
 The link can be shared freely: every phone keeps its own counts, history and settings (nothing is sent anywhere). On a
 new phone, prayer times start from the phone's time zone and a banner offers "Set my location" (city search or GPS).

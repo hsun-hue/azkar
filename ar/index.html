@@ -371,6 +371,7 @@ body{letter-spacing:0}
   <!-- HOME -->
   <section id="home">
     <div class="locbanner hidden" id="locBanner"><span id="locText"></span><span class="b"><button class="sm pri" id="btnLocFix" type="button">تحديد موقعي</button><button class="sm ghost" id="btnLocOk" type="button">صحيح</button></span></div>
+    <div class="locbanner hidden" id="remindBanner"><span id="remindText"></span><span class="b"><button class="sm pri" id="btnRemindAllow" type="button">السماح بالإشعارات</button><button class="sm ghost" id="btnRemindLater" type="button">ليس الآن</button></span></div>
     <div class="periods" id="periodCards"></div>
     <button class="tcard" id="btnTasbih" type="button"><span><b>المسبحة</b><small>أي ذكر وأي عدد — اضغطي في أي مكان للعد</small></span><span class="tnum" id="tasbihPeek"></span></button>
     <div class="section-h">هذا الأسبوع</div>
@@ -487,6 +488,16 @@ body{letter-spacing:0}
   <label class="chk" style="display:none"><input type="checkbox" id="sTrans"></label>
   <label class="chk"><input type="checkbox" id="sSound"> صوت خفيف مع كل عدّة، ونغمة عند إتمام الذكر</label>
   <label class="chk"><input type="checkbox" id="sHaptic"> اهتزاز مع كل عدّة (وأطول عند إتمام الذكر)</label>
+  <div id="remindSec" class="hidden">
+  <h4>التذكير</h4>
+  <label class="chk"><input type="checkbox" id="sRemind"> ذكّرني بعد كل صلاة، مع أذكار الصباح بعد الفجر وأذكار المساء بعد العصر</label>
+  <div class="grid2">
+    <label class="fld">بعد الأذان بـ
+      <select id="sRemindMin"><option value="5">5 دقائق</option><option value="10">10 دقائق</option><option value="15">15 دقيقة</option><option value="20">20 دقيقة</option><option value="30">30 دقيقة</option></select></label>
+    <div class="fld" style="justify-content:flex-end"><button class="sm hidden" id="btnRemindAct" type="button"></button></div>
+  </div>
+  <p class="faint" id="remindNote" style="font-size:.75rem;margin:.3rem 0 0"></p>
+  </div>
   <h4>نسخة احتياطية</h4>
   <div class="bkrow">
     <button class="sm" id="btnExport" type="button">حفظ نسخة احتياطية</button>
@@ -908,6 +919,7 @@ function renderLocBanner() {
   const b = $("locBanner"), s = state.settings || {};
   b.classList.toggle("hidden", s.located !== false);
   $("locText").textContent = `مواقيت الصلاة محسوبة لـ${s.place || "منطقتك الزمنية"} حسب المنطقة الزمنية للهاتف.`;
+  window.azkarRemind && azkarRemind.render();
 }
 $("btnLocFix").onclick = () => { openSettings(); setTimeout(() => $("btnGeo").scrollIntoView({ block: "center" }), 150); };
 $("btnLocOk").onclick = async () => {
@@ -1152,6 +1164,7 @@ const openDrawer = () => { renderDrawer(); $("drawer").classList.add("open"); $(
 const closeDrawer = () => { $("drawer").classList.remove("open"); $("scrim").classList.remove("on"); };
 
 function showSummary() {
+  window.azkarRemind && azkarRemind.sync();                 // a prayer's adhkār done before its reminder: no reminder
   const per = state.period, list = itemsOf(per), done = list.filter((z) => isDone(z));
   const fin = sortT(Object.values(state.doneAt[per] || {})), st = startOf(per);
   $("sumTitle").textContent = done.length === list.length ? `${PERIOD_NAME[per]} — اكتملت` : `أُنجز ${done.length} من ${list.length}`;
@@ -1357,6 +1370,7 @@ function openSettings() {
   $("sPlace").value = s.place || ""; $("sLat").value = s.lat; $("sLng").value = s.lng;
   const pair0 = `${s.fajr_angle}/${s.isha_angle}`, pair = pair0 === "18.5/18.5" ? "18.5/-90" : pair0; $("sFajr").value = [...$("sFajr").options].some((o) => o.value === pair) ? pair : "15/15";
   $("sAsr").value = String(s.asr_factor || 1); $("sAuto").checked = !!s.auto_period;
+  if ($("sRemind")) { $("sRemind").checked = s.reminders !== false; $("sRemindMin").value = String(s.reminder_min || 10); window.azkarRemind && azkarRemind.render(); }
   fillMics($("sMic"));
   const cl = $("customList"); cl.innerHTML = "";
   const customs = state.azkar.filter((z) => z.id.startsWith("custom_"));
@@ -1396,11 +1410,13 @@ async function saveSettings() {
   document.documentElement.classList.toggle("tj", $("sTajweed").checked);
   const body = { engine: $("sEngine").value, tolerance: Number($("sTol").value), hints: $("sHints").checked,
     place: $("sPlace").value.trim(), lat: Number($("sLat").value), lng: Number($("sLng").value), fajr_angle: fa, isha_angle: ia,
-    asr_factor: Number($("sAsr").value), auto_period: $("sAuto").checked, located: true };
+    asr_factor: Number($("sAsr").value), auto_period: $("sAuto").checked, located: true,
+    ...($("sRemind") ? { reminders: $("sRemind").checked, reminder_min: Number($("sRemindMin").value) } : {}) };
   const was = state.listening; if (was) stopListening();
   const res = await (await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
   state.settings = res.settings;
   $("settingsModal").classList.remove("open");
+  window.azkarRemind && azkarRemind.settingsSaved();
   renderEngineDot(); renderTimes();
   if (state.view === "home") renderHome(); else if (state.view === "session") { renderSession(); if (was) setTimeout(startListening, 400); }
 }
@@ -1480,6 +1496,7 @@ window.__az = { state, prayerTimes, renderSegments, Downsampler, phraseHits };
   await fetchState();
   renderEngineDot(); pollEngine();
   renderHome();
+  window.__azReady = true; window.azkarRemind && azkarRemind.ready();
 })();
 </script>
 <div id="tasbih" class="hidden" role="dialog" aria-label="المسبحة">
@@ -1581,5 +1598,6 @@ window.__az = { state, prayerTimes, renderSegments, Downsampler, phraseHits };
   }
 }
 </script>
+<script src="remind.js"></script>
 </body>
 </html>
