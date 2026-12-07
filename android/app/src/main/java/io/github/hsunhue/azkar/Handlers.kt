@@ -141,14 +141,14 @@ private class TeeStream(
 ) : InputStream() {
     private val src = conn.inputStream
     private val tmp = File(dest.parentFile, "${dest.name}.${System.nanoTime()}.tmp")
-    private val out = FileOutputStream(tmp)
+    // opened at the first read: a response the WebView drops unread (its page closed meanwhile) leaves no file
+    private val out by lazy {
+        Log.i(TAG, "downloading ${dest.name} to ${tmp.name}")
+        FileOutputStream(tmp)
+    }
     private val md = MessageDigest.getInstance("SHA-256")
     private var n = 0L
     private var done = false
-
-    init {
-        Log.i(TAG, "downloading ${dest.name} to ${tmp.name}")
-    }
 
     override fun read(): Int {
         val b = ByteArray(1)
@@ -180,7 +180,7 @@ private class TeeStream(
         done = true
         val hex = ModelHandler.hex(md.digest())
         var good = n == size && hex == sha256
-        try {
+        if (n > 0) try {
             if (good) out.fd.sync()                       // on the disk before it takes the part's name
             out.close()
         } catch (e: IOException) {
@@ -189,6 +189,8 @@ private class TeeStream(
         }
         if (good && tmp.renameTo(dest)) {
             Log.i(TAG, "kept ${dest.name} ($n bytes, SHA-256 checked)")
+            // what earlier, abandoned downloads of this part left behind
+            dest.parentFile?.listFiles { f -> f.name.startsWith(dest.name + ".") && f.name.endsWith(".tmp") }?.forEach { it.delete() }
         } else {
             Log.w(TAG, "not keeping ${dest.name}: $n of $size bytes, SHA-256 ${if (hex == sha256) "ok" else "different"}")
             tmp.delete()
@@ -199,7 +201,7 @@ private class TeeStream(
         if (done) return
         done = true
         Log.w(TAG, "download of ${dest.name} stopped at $n of $size bytes")
-        try { out.close() } catch (_: IOException) {}
+        if (n > 0) try { out.close() } catch (_: IOException) {}
         tmp.delete()
     }
 
