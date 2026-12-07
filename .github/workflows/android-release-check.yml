@@ -1,16 +1,13 @@
 name: Android release check
 
-# Checks a published release's APK the way a phone will: Android's own signature check (apksigner), the
-# signing certificate it must carry, and an install + launch on an emulator. Results go to the ci-verify branch.
+# Checks the signed release APK the way a phone will: Android's own signature check (apksigner), the certificate it
+# must carry, then install and launch on an emulator. android/release.json names the APK (kept on the release-apk
+# branch) and what it must match; updating that file runs this check. Results go to the ci-verify branch.
 on:
+  push:
+    branches: [main]
+    paths: ["android/release.json"]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Release tag (e.g. v1.0.3)"
-        required: true
-      cert_sha256:
-        description: "Expected signing certificate SHA-256 (hex, no colons)"
-        required: true
 
 permissions:
   contents: write
@@ -22,13 +19,19 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Download the release APK
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: The release APK
         run: |
           mkdir -p /tmp/rel /tmp/verify
-          gh release download "${{ inputs.tag }}" -p azkar.apk -D /tmp/rel -R "$GITHUB_REPOSITORY"
-          sha256sum /tmp/rel/azkar.apk | tee /tmp/verify/apk_sha256.txt
+          python3 - <<'PY' >> "$GITHUB_ENV"
+          import json
+          r = json.load(open("android/release.json"))
+          for k in ("version", "branch", "file", "apk_sha256", "cert_sha256"):
+              print(f"REL_{k.upper()}={r[k]}")
+          PY
+          git fetch -q --depth 1 origin "$REL_BRANCH"
+          git show "FETCH_HEAD:$REL_FILE" > /tmp/rel/azkar.apk
+          echo "$REL_APK_SHA256  /tmp/rel/azkar.apk" | sha256sum -c | tee /tmp/verify/apk_sha256.txt
+          cp android/release.json /tmp/verify/
 
       - name: Signature, as Android checks it
         run: |
@@ -36,7 +39,7 @@ jobs:
           echo "build-tools: $BT" | tee /tmp/verify/tools.txt
           "$BT/apksigner" verify --verbose --print-certs /tmp/rel/azkar.apk | tee /tmp/verify/apksigner.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/verify/apksigner.txt
-          grep -i "certificate SHA-256 digest" /tmp/verify/apksigner.txt | grep -qi "${{ inputs.cert_sha256 }}"
+          grep -i "certificate SHA-256 digest" /tmp/verify/apksigner.txt | grep -qi "$REL_CERT_SHA256"
           "$BT/aapt2" dump badging /tmp/rel/azkar.apk | head -8 | tee /tmp/verify/badging.txt
           echo "SIGNATURE OK" | tee -a /tmp/verify/summary.txt
 
@@ -65,10 +68,10 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd /tmp/verify
-          printf 'tag %s\nrun %s\n' "${{ inputs.tag }}" "$GITHUB_RUN_NUMBER" > RUN.txt
+          printf 'version %s\nrun %s\n' "${REL_VERSION:-?}" "$GITHUB_RUN_NUMBER" > RUN.txt
           git init -q -b ci-verify
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Release check ${{ inputs.tag }} (run $GITHUB_RUN_NUMBER)"
+          git commit -q -m "Release check ${REL_VERSION:-?} (run $GITHUB_RUN_NUMBER)"
           git push -q -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ci-verify

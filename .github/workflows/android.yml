@@ -8,6 +8,7 @@ on:
     branches: [main]
     paths:
       - "android/**"
+      - "!android/release.json"
       - ".github/workflows/android.yml"
       - "index.html"
       - "backend.js"
