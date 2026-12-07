@@ -94,7 +94,7 @@ html[dir=rtl].app input[type=checkbox]:checked::before{transform:translateX(-20p
 .pvRow{display:flex;align-items:center;gap:.7rem;padding:.7rem .65rem;border-radius:14px;border:1px solid transparent}
 .pvRow+.pvRow{margin-top:2px}
 .pvRow .n{flex:1;font-size:1rem;font-weight:550}
-.pvRow .t{font-size:1rem;font-variant-numeric:tabular-nums;color:var(--ink)}
+.pvRow .t{font-size:1rem;font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
 .pvRow.past .n,.pvRow.past .t{color:var(--faint)}
 .pvRow.cur{border-color:var(--teal-d);background:var(--teal-soft)}
 .pvRow.next .n::after{content:attr(data-tag);margin-inline-start:.5rem;font-size:.68rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);vertical-align:.12em}

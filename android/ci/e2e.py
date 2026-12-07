@@ -105,17 +105,6 @@ def model_log():
     return [l[6:18] + l.split("AzkarModel", 1)[1].lstrip(" :") for l in adb("logcat", "-d", "-s", "AzkarModel").splitlines() if "AzkarModel" in l][-12:]
 
 
-def reconnect(p, why):
-    """Android rebuilt the screen (a new navigation mode, say): attach to the new page once it is ready"""
-    time.sleep(5)
-    for _ in range(3):
-        if p.connect(timeout=60) and p.wait("typeof state !== 'undefined' && !!state.date && !!window.__azReady && !!window.__azTab", 60):
-            return True
-        time.sleep(3)
-    log("could not reattach after", why)
-    return False
-
-
 def tasbih_n(p):
     return p.js("JSON.parse(localStorage.getItem(document.documentElement.lang === 'ar' ? 'azkar.ar.tasbih' : 'azkar.tasbih') || '{}').n || 0")
 
@@ -228,28 +217,20 @@ def main():
     st = p.js("[document.getElementById('tasbih').classList.contains('hidden'), !document.getElementById('prayerView').classList.contains('hidden')]")
     check(st == [True, True], "Back closes the Tasbīḥ counter opened over the Prayer tab (which stays)", st)
 
-    # ---- with gesture navigation (as on the phone this was made for): the Back swipe closes it and does not count
-    try:
-        adb("shell", "cmd", "overlay", "enable-exclusive", "--category", "com.android.internal.systemui.navbar.gestural", check=True)
-        time.sleep(2)
-        gestures = "[x] com.android.internal.systemui.navbar.gestural" in adb("shell", "cmd", "overlay", "list")
-    except Exception as e:
-        gestures = False
-        log("no gesture navigation here:", repr(e)[:120])
-    if gestures:
-        reconnect(p, "gesture navigation")            # a new navigation mode rebuilds the screen
-        p.js("__azTab('prayer')")
-        time.sleep(0.8)
-        p.js("document.querySelector('#appNav [data-tab=tasbih]').click()")
-        time.sleep(1)
-        n2 = tasbih_n(p)
-        adb("shell", "input", "swipe", "1", str(H // 2), str(W * 2 // 3), str(H // 2), "300")
-        time.sleep(1.5)
-        n3 = tasbih_n(p)
-        st = p.js("[document.getElementById('tasbih').classList.contains('hidden'), !document.getElementById('prayerView').classList.contains('hidden')]")
-        check(st == [True, True] and n3 == n2, "gesture navigation: the Back swipe closes the Tasbīḥ counter, without counting", f"{st}, count {n2} -> {n3}")
-        adb("shell", "cmd", "overlay", "enable-exclusive", "--category", "com.android.internal.systemui.navbar.threebutton", check=False)
-        reconnect(p, "three-button navigation")
+    # ---- the Back swipe with gesture navigation, as the app sees it: a touch from the screen's edge that Android takes
+    # back once it knows it is Back (ACTION_CANCEL), then Back itself. It must close the counter and not count.
+    p.js("document.querySelector('#appNav [data-tab=tasbih]').click()")
+    time.sleep(1)
+    n2 = tasbih_n(p)
+    y = str(H // 2)
+    for act, x in (("DOWN", 1), ("MOVE", 20), ("MOVE", 45), ("CANCEL", 45)):
+        adb("shell", "input", "motionevent", act, str(x), y)
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1.2)
+    n3 = tasbih_n(p)
+    st = p.js("[document.getElementById('tasbih').classList.contains('hidden'), !document.getElementById('prayerView').classList.contains('hidden')]")
+    check(st == [True, True] and n3 == n2, "the Back swipe (a touch from the edge that Android takes back) closes the Tasbīḥ counter without counting",
+          f"{st}, count {n2} -> {n3}")
     p.js("__azTab('home')")
     time.sleep(0.5)
     prefs = adb("shell", "run-as", PKG, "cat", "shared_prefs/azkar.xml")
