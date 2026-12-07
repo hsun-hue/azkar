@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.SystemClock
 import android.text.TextUtils
 import android.util.Log
+import android.util.TypedValue
 import android.util.SizeF
 import android.view.View
 import android.widget.RemoteViews
@@ -135,6 +136,7 @@ object Widgets {
         val n = d?.let { Now(it, now) }
         if (d == null || n?.today == null) {
             rv.setTextViewText(R.id.w_next, if (d != null) d.getJSONObject("w").optString("open") else ctx.getString(R.string.widget_open))
+            rv.setTextViewTextSize(R.id.w_next, TypedValue.COMPLEX_UNIT_SP, 15f)
             rv.setViewVisibility(R.id.w_count, View.GONE)
             rv.setTextViewText(R.id.w_hijri, "")
             if (large) {

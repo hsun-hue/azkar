@@ -62,7 +62,7 @@ class ModelHandler(private val ctx: Context, private val www: WwwHandler) : WebV
     override fun handle(path: String): WebResourceResponse {
         val part = parts[path] ?: return www.handle("model/$path")
         val f = File(dir(ctx), path)
-        if (f.length() == part.first) return ok(FileInputStream(f), "disk")
+        if (f.length() == part.first) return ok(CheckedFile(f, part.second), "disk")
         for (base in SOURCES) {
             try {
                 val c = URL(base + path).openConnection() as HttpURLConnection
@@ -86,7 +86,6 @@ class ModelHandler(private val ctx: Context, private val www: WwwHandler) : WebV
     )
 
     companion object {
-        private const val TAG = "AzkarModel"
         private val SOURCES = listOf(
             "https://hsun-hue.github.io/azkar/model/",
             "https://raw.githubusercontent.com/hsun-hue/azkar/main/model/",
@@ -103,24 +102,37 @@ class ModelHandler(private val ctx: Context, private val www: WwwHandler) : WebV
             }
         }
 
-        /** drop what an older model, or an interrupted download, left behind */
+        private var tidied = false
+
+        /**
+         * Drop what an older model, or an interrupted download, left behind. Runs once per process, before the
+         * page is opened, so it never touches a file that is still being written.
+         */
         fun tidy(ctx: Context) {
-            Thread {
-                try {
-                    val keep = manifest(ctx)
-                    dir(ctx).listFiles()?.forEach { f ->
-                        val want = keep[f.name]
-                        if (want == null || f.length() != want.first) f.delete()
+            if (tidied) return
+            tidied = true
+            try {
+                val keep = manifest(ctx)
+                dir(ctx).listFiles()?.forEach { f ->
+                    val want = keep[f.name]
+                    if (want == null || f.length() != want.first) {
+                        Log.i(TAG, "tidy: removing ${f.name} (${f.length()} bytes)")
+                        f.delete()
                     }
-                } catch (e: Exception) {
-                    Log.w(TAG, "tidy: $e")
                 }
-            }.start()
+            } catch (e: Exception) {
+                Log.w(TAG, "tidy: $e")
+            }
         }
+
+        fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
     }
 }
 
-/** Passes the download to the page while writing it to a file; the file is kept only if it arrived whole and intact. */
+/**
+ * Passes the download to the page while writing it to a file; the file is kept only if it arrived whole and intact.
+ * Each download writes its own temporary file, so two downloads of the same part can never mix.
+ */
 private class TeeStream(
     private val conn: HttpURLConnection,
     private val dest: File,
@@ -128,11 +140,15 @@ private class TeeStream(
     private val sha256: String,
 ) : InputStream() {
     private val src = conn.inputStream
-    private val tmp = File(dest.path + ".tmp")
+    private val tmp = File(dest.parentFile, "${dest.name}.${System.nanoTime()}.tmp")
     private val out = FileOutputStream(tmp)
     private val md = MessageDigest.getInstance("SHA-256")
     private var n = 0L
     private var done = false
+
+    init {
+        Log.i(TAG, "downloading ${dest.name} to ${tmp.name}")
+    }
 
     override fun read(): Int {
         val b = ByteArray(1)
@@ -162,14 +178,27 @@ private class TeeStream(
     private fun finish() {
         if (done) return
         done = true
-        try { out.close() } catch (_: IOException) {}
-        val hex = md.digest().joinToString("") { "%02x".format(it) }
-        if (n == size && hex == sha256) tmp.renameTo(dest) else tmp.delete()
+        val hex = ModelHandler.hex(md.digest())
+        var good = n == size && hex == sha256
+        try {
+            if (good) out.fd.sync()                       // on the disk before it takes the part's name
+            out.close()
+        } catch (e: IOException) {
+            Log.w(TAG, "writing ${dest.name}: $e")
+            good = false
+        }
+        if (good && tmp.renameTo(dest)) {
+            Log.i(TAG, "kept ${dest.name} ($n bytes, SHA-256 checked)")
+        } else {
+            Log.w(TAG, "not keeping ${dest.name}: $n of $size bytes, SHA-256 ${if (hex == sha256) "ok" else "different"}")
+            tmp.delete()
+        }
     }
 
     private fun fail() {
         if (done) return
         done = true
+        Log.w(TAG, "download of ${dest.name} stopped at $n of $size bytes")
         try { out.close() } catch (_: IOException) {}
         tmp.delete()
     }
@@ -180,3 +209,40 @@ private class TeeStream(
         conn.disconnect()
     }
 }
+
+/**
+ * Serves a kept part to the page and checks it again on the way: a copy that no longer matches its SHA-256 is
+ * removed, so the page's next try downloads it afresh instead of failing every time.
+ */
+private class CheckedFile(private val f: File, private val sha256: String) : InputStream() {
+    private val src = FileInputStream(f)
+    private val md = MessageDigest.getInstance("SHA-256")
+    private val size = f.length()
+    private var n = 0L
+    private var judged = false
+
+    override fun read(): Int {
+        val b = ByteArray(1)
+        val r = read(b, 0, 1)
+        return if (r < 0) -1 else (b[0].toInt() and 0xff)
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        val r = src.read(b, off, len)
+        if (r > 0) {
+            md.update(b, off, r)
+            n += r
+        } else if (r < 0 && !judged) {
+            judged = true
+            if (n == size && ModelHandler.hex(md.digest()) != sha256) {
+                Log.w(TAG, "${f.name} on the phone does not match its SHA-256; removed, to be downloaded again")
+                f.delete()
+            }
+        }
+        return r
+    }
+
+    override fun close() = src.close()
+}
+
+private const val TAG = "AzkarModel"

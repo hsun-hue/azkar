@@ -84,6 +84,25 @@ class Page:
         return None
 
 
+MANIFEST = json.load(open("android/app/src/main/assets/www/model/manifest.json"))
+
+
+def model_sums():
+    """SHA-256 of each kept model part, worked out on the phone, against the manifest"""
+    bad, seen = [], []
+    for part in MANIFEST["parts"]:
+        r = adb("shell", "run-as", PKG, "sha256sum", "files/model/" + part["file"]).split()
+        h = r[0] if r else "missing"
+        seen.append(f"{part['file'][-5:]}:{h[:12]}")
+        if h != part["sha256"]:
+            bad.append(part["file"])
+    return bad, seen
+
+
+def model_log():
+    return [l[6:18] + l.split("AzkarModel", 1)[1].lstrip(" :") for l in adb("logcat", "-d", "-s", "AzkarModel").splitlines() if "AzkarModel" in l][-12:]
+
+
 def engine(p):
     return p.js("(async () => await (await fetch('/api/engine')).json())()")
 
@@ -124,6 +143,8 @@ def main():
     check(e.get("ready"), "listener ready after the first-run model download", f"{secs:.0f}s, notes {notes}, error {e.get('error')}")
     files = adb("shell", "run-as", PKG, "ls", "-l", "files/model")
     check(files.count(".part") == 3 and ".tmp" not in files, "model kept in the app's own files", files.strip().replace("\n", " | "))
+    bad, seen = model_sums()
+    check(not bad, "kept model matches its SHA-256 (worked out on the phone)", f"{seen} {model_log()}")
     if p.js("!!document.getElementById('btnLocOk') && !document.getElementById('btnLocOk').closest('.hidden')"):
         p.js("document.getElementById('btnLocOk').click()")
     time.sleep(1)
@@ -146,9 +167,11 @@ def main():
     adb("shell", "am", "start", "-W", "-n", f"{PKG}/io.github.hsunhue.azkar.WidgetPreviewActivity")
     time.sleep(3)
     shot("07_widgets")
-    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
-    ui = " | ".join(t for t in re.findall(r'text="([^"]*)"', adb("shell", "cat", "/sdcard/ui.xml")) if t)
-    check("FAILED" not in ui and " AH" in ui and "Fajr" in ui, "widgets draw on the phone (prayer times, today's adhkār)", ui[:400])
+    # the preview screen writes down what each widget shows (a live countdown keeps uiautomator from ever settling)
+    rep = adb("shell", "run-as", PKG, "cat", "files/widget_preview.txt")
+    big = next((l for l in rep.splitlines() if l.startswith("OK Prayer times · 4×2")), "")
+    check(rep.count("\nOK ") + rep.startswith("OK ") == 5 and "FAILED" not in rep and " AH" in big and "Fajr" in big and "Maghrib" in big,
+          "widgets draw on the phone (prayer times, today's adhkār)", rep.strip().replace("\n", " ¶ ")[:600])
     adb("shell", "am", "start", "-W", "-n", ACT)
     time.sleep(2)
 
@@ -252,13 +275,16 @@ def main():
 
     # ---- cold start: the model now comes from the phone's own files
     adb("shell", "am", "force-stop", PKG)
+    bad, seen = model_sums()
+    check(not bad, "kept model still matches before the cold start", seen)
+    adb("logcat", "-c")
     adb("shell", "am", "start", "-W", "-n", ACT)
     p = Page()
     p.connect()
     p.wait("typeof state !== 'undefined' && !!state.date", 60)
     e, secs, notes = wait_engine(p, 300)
     check(e.get("ready") and not any("Downloading" in n for n in notes), "cold start: listener ready from the phone's files, no download",
-          f"{secs:.1f}s, notes {notes}")
+          f"{secs:.1f}s, notes {notes}, error {e.get('error')}, log {model_log()}")
 
     # ---- the Arabic edition
     p.js("AzkarNative.setEdition('ar')")
@@ -267,7 +293,7 @@ def main():
     check(p2.connect("/ar/"), "Arabic edition opens")
     p2.wait("typeof state !== 'undefined' && !!state.date", 60)
     e, secs, notes = wait_engine(p2, 300)
-    check(e.get("ready"), "Arabic listener ready", f"{secs:.1f}s, error {e.get('error')}")
+    check(e.get("ready"), "Arabic listener ready", f"{secs:.1f}s, notes {notes}, error {e.get('error')}, log {model_log()}")
     if p2.js("!!document.getElementById('btnLocOk') && !document.getElementById('btnLocOk').closest('.hidden')"):
         p2.js("document.getElementById('btnLocOk').click()")
     time.sleep(2)

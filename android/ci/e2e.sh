@@ -12,9 +12,13 @@ adb shell getprop ro.build.version.release > "$OUT/android_version.txt"
 adb shell dumpsys webviewupdate | grep -i "current webview package" > "$OUT/webview.txt" || true
 adb install -r -g "$APK" || exit 1
 adb logcat -c
+adb logcat -v time > "$OUT/logcat.txt" 2>/dev/null &    # the whole run, not only what the phone's log still holds at the end
+LOGPID=$!
 adb shell am start -W -n "$PKG/io.github.hsunhue.azkar.MainActivity"
 python3 android/ci/e2e.py "$PKG" "$OUT"
 code=$?
-adb logcat -d -v time > "$OUT/logcat.txt"
-grep -E "AzkarPage|Azkar|chromium|AndroidRuntime|FATAL" "$OUT/logcat.txt" > "$OUT/logcat_app.txt" || true
+sleep 2
+kill $LOGPID 2>/dev/null
+grep -E "AzkarPage|Azkar|chromium|AndroidRuntime|FATAL|Killing.*hsunhue|Start proc.*hsunhue|hsunhue.*died" "$OUT/logcat.txt" > "$OUT/logcat_app.txt" || true
+gzip -f "$OUT/logcat.txt"
 exit $code

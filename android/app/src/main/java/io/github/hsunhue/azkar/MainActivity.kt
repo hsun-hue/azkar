@@ -129,8 +129,8 @@ class MainActivity : ComponentActivity() {
             override fun handleOnBackPressed() = back()
         })
 
+        ModelHandler.tidy(this)                       // before the page can ask for the model
         web.loadUrl(startUrl(goOf(intent), tabOf(intent)))
-        ModelHandler.tidy(this)
         Reminders.schedule(this)
         Widgets.refresh(this)
     }
