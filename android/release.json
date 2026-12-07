@@ -1,8 +1,9 @@
 {
- "version": "1.0.1",
- "versionCode": 1,
+ "version": "1.0.9",
+ "versionCode": 9,
  "branch": "release-apk",
- "file": "azkar-1.0.1.apk",
- "apk_sha256": "632c3ef41ca49f2e28f165632b53995c437e13f847e9696c9e75537466d3a625",
- "cert_sha256": "a4b322db4558570b618215b7bdc65ea5f818a83f15af1d66cf08f842e7585505"
+ "file": "azkar-1.0.9.apk",
+ "apk_sha256": "94ff96a0b1515a1024f96364f5b2399d5e822639bff1d3f33b436ffd30bbbc5d",
+ "cert_sha256": "a4b322db4558570b618215b7bdc65ea5f818a83f15af1d66cf08f842e7585505",
+ "upgrade_from": "azkar-1.0.1.apk"
 }
