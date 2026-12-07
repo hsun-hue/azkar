@@ -1,0 +1,95 @@
+package io.github.hsunhue.azkar
+
+import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.view.View
+import android.webkit.JavascriptInterface
+import android.webkit.WebView
+import androidx.core.app.NotificationManagerCompat
+import org.json.JSONArray
+
+/** What the page can ask of the phone (window.AzkarNative). Called on a background thread; UI work goes to the main one. */
+class Bridge(private val a: MainActivity) {
+    private val main = Handler(Looper.getMainLooper())
+    private fun ui(f: () -> Unit) {
+        main.post { if (!a.isDestroyed) f() }
+    }
+
+    @JavascriptInterface fun version(): String = BuildConfig.VERSION_NAME
+    @JavascriptInterface fun edition(): String = a.edition()
+    @JavascriptInterface fun setEdition(e: String) = ui { a.setEdition(e) }
+    @JavascriptInterface fun vibrate(pattern: String) = Haptics.vibrate(a, pattern)
+    @JavascriptInterface fun keepScreenOn(on: Boolean) = ui { a.keepScreenOn(on) }
+    @JavascriptInterface fun listening(on: Boolean, title: String, text: String, stop: String) = ui { a.setListening(on, title, text, stop) }
+    @JavascriptInterface fun saveFile(name: String, text: String) = ui { a.saveFile(name, text) }
+    @JavascriptInterface fun share(json: String) = ui { a.share(json) }
+    @JavascriptInterface fun setBars(r: Int, g: Int, b: Int) = ui { a.setBars(r, g, b) }
+    @JavascriptInterface fun notifPermission(): String = notifState(a)
+    @JavascriptInterface fun requestNotifPermission() = ui { a.requestNotifPermission() }
+    @JavascriptInterface fun openNotificationSettings() = ui { a.openNotificationSettings() }
+    @JavascriptInterface fun canExact(): Boolean = Reminders.canExact(a)
+    @JavascriptInterface fun openExactSettings() = ui { a.openExactSettings() }
+    @JavascriptInterface fun setReminders(json: String): Boolean = Reminders.set(a, json)
+    @JavascriptInterface fun testReminder(json: String) = Reminders.test(a, json)
+
+    companion object {
+        /** "granted", "default" (never asked yet) or "denied", as the web's Notification.permission */
+        fun notifState(a: MainActivity): String = when {
+            NotificationManagerCompat.from(a).areNotificationsEnabled() -> "granted"
+            Build.VERSION.SDK_INT >= 33 && !a.prefs.getBoolean("askedNotif", false) -> "default"
+            else -> "denied"
+        }
+    }
+}
+
+/** navigator.vibrate, done by the phone: it also works with the screen off while a session listens. */
+object Haptics {
+    fun vibrate(ctx: Context, pattern: String) {
+        val v = vibrator(ctx) ?: return
+        val ms = try {
+            val p = pattern.trim()
+            if (p.startsWith("[")) JSONArray(p).let { arr -> LongArray(arr.length()) { maxOf(0L, arr.optLong(it, 0L)) } }
+            else longArrayOf(maxOf(0L, p.toDoubleOrNull()?.toLong() ?: 0L))
+        } catch (_: Exception) {
+            return
+        }
+        if (ms.isEmpty() || ms.all { it == 0L }) {
+            v.cancel()
+            return
+        }
+        val timings = LongArray(ms.size + 1)
+        ms.copyInto(timings, 1)
+        try {
+            v.vibrate(VibrationEffect.createWaveform(timings, -1))
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun vibrator(ctx: Context): Vibrator? =
+        if (Build.VERSION.SDK_INT >= 31) ctx.getSystemService(VibratorManager::class.java)?.defaultVibrator
+        else ctx.getSystemService(Vibrator::class.java)
+}
+
+/**
+ * The page's WebView. While a session listens, it keeps telling the page it is visible when the screen goes off,
+ * so the page runs at full pace (no background slowing of its timers) and keeps counting.
+ */
+class AzkarWebView(ctx: Context) : WebView(ctx) {
+    private var windowVis = View.VISIBLE
+
+    var keepAlive = false
+        set(v) {
+            field = v
+            if (!v && windowVis != View.VISIBLE) super.onWindowVisibilityChanged(windowVis)
+        }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        windowVis = visibility
+        super.onWindowVisibilityChanged(if (keepAlive) View.VISIBLE else visibility)
+    }
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Azkar</string>
+    <string name="ch_reminders">Prayer reminders</string>
+    <string name="ch_reminders_desc">A reminder some minutes after each prayer, for its adhkār</string>
+    <string name="ch_listening">Listening</string>
+    <string name="ch_listening_desc">Shown while a session counts by listening, also with the screen off</string>
+    <string name="listening">Listening</string>
+    <string name="stop">Stop</string>
+</resources>

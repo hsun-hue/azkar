@@ -1,0 +1,12 @@
+.gradle/
+build/
+app/build/
+local.properties
+.idea/
+*.iml
+# generated from the web app by tools/prepare_assets.py
+app/src/main/assets/www/
+# the signing key never goes in the repository
+*.jks
+*.keystore
+*.p12

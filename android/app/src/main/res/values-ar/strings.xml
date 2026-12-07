@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">الأذكار</string>
+    <string name="ch_reminders">التذكير بعد الصلاة</string>
+    <string name="ch_reminders_desc">تذكير بعد كل صلاة ببضع دقائق بأذكارها</string>
+    <string name="ch_listening">الاستماع</string>
+    <string name="ch_listening_desc">يظهر أثناء العدّ بالاستماع، ولو كانت الشاشة مطفأة</string>
+    <string name="listening">يستمع</string>
+    <string name="stop">إيقاف</string>
+</resources>

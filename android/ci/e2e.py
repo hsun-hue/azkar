@@ -1,0 +1,257 @@
+"""Checks the app on an Android emulator, through the real WebView (Chrome DevTools protocol over adb):
+the model fetched once and kept, a session counted with the screen OFF, reminders and their notification,
+the Back button, the Arabic edition, and a cold start. Writes summary.txt / summary.json and screenshots."""
+import json, os, re, subprocess, sys, time, urllib.request
+import websocket
+
+PKG, OUT = sys.argv[1], sys.argv[2]
+ACT = f"{PKG}/io.github.hsunhue.azkar.MainActivity"
+results, timeline = [], []
+T0 = time.time()
+
+
+def log(*a):
+    print(f"[{time.time() - T0:6.1f}s]", *a, flush=True)
+
+
+def adb(*args, check=False, binary=False):
+    r = subprocess.run(["adb", *args], capture_output=True, timeout=180)
+    if check and r.returncode:
+        raise RuntimeError(f"adb {' '.join(args)}: {r.stderr.decode(errors='replace')}")
+    return r.stdout if binary else r.stdout.decode(errors="replace")
+
+
+def shot(name):
+    with open(os.path.join(OUT, name + ".png"), "wb") as f:
+        f.write(adb("exec-out", "screencap", "-p", binary=True))
+
+
+def check(cond, what, detail=""):
+    results.append({"ok": bool(cond), "check": what, "detail": str(detail)[:600]})
+    log(("PASS " if cond else "FAIL ") + what + (f" — {detail}" if detail else ""))
+    return bool(cond)
+
+
+class Page:
+    def __init__(self):
+        self.ws, self.n = None, 0
+
+    def connect(self, path_prefix="/", timeout=90):
+        end = time.time() + timeout
+        while time.time() < end:
+            try:
+                pid = adb("shell", "pidof", PKG).strip().split()[0]
+                adb("forward", "tcp:9222", f"localabstract:webview_devtools_remote_{pid}", check=True)
+                targets = json.load(urllib.request.urlopen("http://127.0.0.1:9222/json", timeout=10))
+                for t in targets:
+                    url = t.get("url", "")
+                    if t.get("type") == "page" and url.startswith("https://appassets.androidplatform.net" + path_prefix):
+                        if self.ws:
+                            try: self.ws.close()
+                            except Exception: pass
+                        self.ws = websocket.create_connection(t["webSocketDebuggerUrl"], suppress_origin=True, timeout=120)
+                        log("connected to", url)
+                        return True
+            except Exception as e:
+                log("waiting for the page:", repr(e)[:120])
+            time.sleep(2)
+        return False
+
+    def js(self, expr, timeout=120):
+        self.n += 1
+        mid = self.n
+        self.ws.settimeout(timeout)
+        self.ws.send(json.dumps({"id": mid, "method": "Runtime.evaluate", "params": {
+            "expression": expr, "awaitPromise": True, "returnByValue": True, "userGesture": True}}))
+        while True:
+            m = json.loads(self.ws.recv())
+            if m.get("id") == mid:
+                r = m.get("result", {})
+                if "exceptionDetails" in r:
+                    raise RuntimeError(json.dumps(r["exceptionDetails"])[:400])
+                return r.get("result", {}).get("value")
+
+    def wait(self, expr, timeout, every=1.0):
+        end = time.time() + timeout
+        v = None
+        while time.time() < end:
+            try:
+                v = self.js(expr)
+                if v: return v
+            except Exception as e:
+                v = repr(e)
+            time.sleep(every)
+        return None
+
+
+def engine(p):
+    return p.js("(async () => await (await fetch('/api/engine')).json())()")
+
+
+def wait_engine(p, timeout):
+    notes, t = [], time.time()
+    while time.time() - t < timeout:
+        try:
+            e = engine(p)
+        except Exception as ex:
+            e = {"error": None, "note": repr(ex)[:80]}
+        n = e.get("note") or ""
+        if n and (not notes or notes[-1] != n.split(" — ")[0]):
+            notes.append(n.split(" — ")[0])
+        if e.get("ready") or e.get("error"):
+            return e, time.time() - t, notes
+        time.sleep(1)
+    return {}, time.time() - t, notes
+
+
+def main():
+    p = Page()
+    if not check(p.connect(), "the app opens its page in the WebView"):
+        return
+    p.wait("typeof state !== 'undefined' && !!state.date", 60)
+    check(p.js("!('serviceWorker' in navigator) && typeof AzkarNative === 'object'"), "the phone's side is there; no service worker")
+
+    # ---- the listener model: fetched once (263 MB), kept in the app's files
+    e, secs, notes = wait_engine(p, 900)
+    check(e.get("ready"), "listener ready after the first-run model download", f"{secs:.0f}s, notes {notes}, error {e.get('error')}")
+    files = adb("shell", "run-as", PKG, "ls", "-l", "files/model")
+    check(files.count(".part") == 3 and ".tmp" not in files, "model kept in the app's own files", files.strip().replace("\n", " | "))
+    if p.js("!!document.getElementById('btnLocOk') && !document.getElementById('btnLocOk').closest('.hidden')"):
+        p.js("document.getElementById('btnLocOk').click()")
+    shot("01_home")
+
+    # ---- reminders: permission (granted at install), the alarm, a test notification
+    check(p.js("AzkarNative.notifPermission()") == "granted", "notification permission seen by the page")
+    p.js("azkarRemind.sync(true)")
+    time.sleep(1)
+    alarms = adb("shell", "dumpsys", "alarm")
+    mine = [l.strip() for l in alarms.splitlines() if PKG in l]
+    check(any("RTC_WAKEUP" in l or "type=RTC_WAKEUP" in l or "Alarm{" in l for l in mine), "next reminder set in Android's alarm clock", " | ".join(mine[:3]))
+    p.js("document.getElementById('btnSettings').click()")
+    time.sleep(1)
+    note = p.js("document.getElementById('remindNote').textContent")
+    check(note.startswith("On — next:"), "Settings shows the next reminder", note)
+    shot("02_settings")
+    p.js("document.getElementById('btnRemindAct').click()")
+    found = ""
+    for _ in range(20):
+        time.sleep(1)
+        nd = adb("shell", "dumpsys", "notification", "--noredact")
+        if "Reminders are working" in nd:
+            found = "yes"
+            break
+    check(found, "test reminder arrives as a notification (through the alarm)")
+    adb("shell", "cmd", "statusbar", "expand-notifications")
+    time.sleep(2)
+    shot("03_notification")
+    adb("shell", "cmd", "statusbar", "collapse")
+    time.sleep(1)
+
+    # ---- Back closes Settings
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    check(p.js("!document.querySelector('.modal.open')"), "Back button closes Settings")
+
+    # ---- a session, counted with the screen off
+    p.js("""(() => {
+      localStorage.setItem('az_automic', 'false');
+      navigator.mediaDevices.getUserMedia = async () => {          // the test recording stands in for the microphone
+        const ac = new AudioContext();
+        const buf = await ac.decodeAudioData(await (await fetch('/test/tahmid10.wav')).arrayBuffer());
+        const src = ac.createBufferSource(); src.buffer = buf;
+        const dst = ac.createMediaStreamDestination(); src.connect(dst); src.start(ac.currentTime + 2);
+        window.__fake = { ac, started: Date.now() }; return dst.stream;
+      };
+      document.querySelector('.pcard.prayer .act button').click();
+      return true; })()""")
+    time.sleep(1.5)
+    p.js("document.getElementById('btnList').click()")
+    time.sleep(0.8)
+    picked = p.js("""(() => { const it = [...document.querySelectorAll('#dlist .ditem')].find((d) => d.textContent.includes('Al-ḥamdu lillāh'));
+      if (!it) return false; it.click(); return true; })()""")
+    check(picked, "session open on al-ḥamdu lillāh")
+    time.sleep(1)
+    p.js("document.getElementById('btnMic').click()")
+    listening = p.wait("state.listening === true", 60)
+    check(listening, "listening started", p.js("document.getElementById('micStatus').textContent"))
+    svc = adb("shell", "dumpsys", "activity", "services", PKG)
+    check("ListenService" in svc and "isForeground=true" in svc, "listening service in the foreground (microphone)",
+          " ".join(l.strip() for l in svc.splitlines() if "isForeground" in l or "foregroundServiceType" in l)[:300])
+    adb("shell", "input", "keyevent", "KEYCODE_SLEEP")
+    time.sleep(2)
+    power = adb("shell", "dumpsys", "power")
+    check("Display Power: state=OFF" in power or "mWakefulness=Asleep" in power or "mWakefulness=Dozing" in power,
+          "screen off", next((l.strip() for l in power.splitlines() if "mWakefulness=" in l), ""))
+    check("azkar:listening" in power, "wake lock held while listening",
+          next((l.strip() for l in power.splitlines() if "azkar:listening" in l), "not found"))
+    count = "0"
+    for i in range(30):
+        time.sleep(3)
+        try:
+            v = p.js("[document.getElementById('rN').textContent, document.visibilityState, window.__fake ? window.__fake.ac.state + ' ' + window.__fake.ac.currentTime.toFixed(1) : '-', document.getElementById('heard').textContent.slice(-20)]")
+        except Exception as ex:
+            v = ["?", repr(ex)[:60], "", ""]
+        count = v[0]
+        timeline.append({"t": round(time.time() - T0, 1), "count": v[0], "visibility": v[1], "audio": v[2], "heard": v[3]})
+        log("  screen off:", v)
+        if count == "10":
+            break
+    check(count == "10", "al-ḥamdu lillāh ×10 counted with the screen OFF", f"count {count}")
+    adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
+    time.sleep(1)
+    adb("shell", "wm", "dismiss-keyguard")
+    time.sleep(2)
+    shot("04_session_after_screen_off")
+    p.js("document.getElementById('btnMic').click()")
+    time.sleep(2)
+    svc = adb("shell", "dumpsys", "activity", "services", PKG)
+    check("ListenService" not in svc, "listening service gone once listening stops")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    check(p.js("!document.getElementById('home').classList.contains('hidden')"), "Back from a session goes home")
+
+    # ---- reminders survive an app update (MY_PACKAGE_REPLACED sets the alarm again)
+    adb("install", "-r", "-g", "android/app/build/outputs/apk/debug/app-debug.apk")
+    time.sleep(4)
+    alarms = adb("shell", "dumpsys", "alarm")
+    check(any(PKG in l for l in alarms.splitlines()), "reminder alarm set again after an update")
+
+    # ---- cold start: the model now comes from the phone's own files
+    adb("shell", "am", "force-stop", PKG)
+    adb("shell", "am", "start", "-W", "-n", ACT)
+    p = Page()
+    p.connect()
+    p.wait("typeof state !== 'undefined' && !!state.date", 60)
+    e, secs, notes = wait_engine(p, 300)
+    check(e.get("ready") and not any("Downloading" in n for n in notes), "cold start: listener ready from the phone's files, no download",
+          f"{secs:.1f}s, notes {notes}")
+
+    # ---- the Arabic edition
+    p.js("AzkarNative.setEdition('ar')")
+    time.sleep(3)
+    p2 = Page()
+    check(p2.connect("/ar/"), "Arabic edition opens")
+    p2.wait("typeof state !== 'undefined' && !!state.date", 60)
+    e, secs, notes = wait_engine(p2, 300)
+    check(e.get("ready"), "Arabic listener ready", f"{secs:.1f}s, error {e.get('error')}")
+    if p2.js("!!document.getElementById('btnLocOk') && !document.getElementById('btnLocOk').closest('.hidden')"):
+        p2.js("document.getElementById('btnLocOk').click()")
+    time.sleep(1)
+    shot("05_arabic_home")
+    p2.js("AzkarNative.setEdition('en')")
+    time.sleep(3)
+
+
+try:
+    main()
+except Exception as ex:
+    check(False, "the checks ran to the end", repr(ex)[:500])
+finally:
+    with open(os.path.join(OUT, "summary.json"), "w") as f:
+        json.dump({"results": results, "screen_off_timeline": timeline}, f, ensure_ascii=False, indent=1)
+    with open(os.path.join(OUT, "summary.txt"), "w") as f:
+        for r in results:
+            f.write(("PASS " if r["ok"] else "FAIL ") + r["check"] + (f" — {r['detail']}" if r["detail"] else "") + "\n")
+        f.write(f"\n{sum(r['ok'] for r in results)} of {len(results)} passed\n")
+    print(open(os.path.join(OUT, "summary.txt")).read())
+sys.exit(0 if results and all(r["ok"] for r in results) else 1)

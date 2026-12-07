@@ -32,6 +32,15 @@ may be partly swallowed without losing the count. When one dhikr is complete and
 (33, 33, 33), what was heard since the last count goes to the next one. The live highlight follows the word you are
 reciting.
 
+## Android app
+`android/` is the same app as a real Android app (both editions, chosen in Settings → App language). It bundles these
+pages and adds what a browser can't do: it keeps counting with the screen off (a foreground service while a session
+listens), sets the prayer reminders on the phone itself (Android alarms, no server), and vibrates on each count even in a
+pocket. The listener model is fetched once from this site on first launch and kept in the app's files.
+`android/tools/prepare_assets.py` builds the bundled pages from this repository; GitHub Actions builds the APKs and
+checks them on an emulator (`.github/workflows/android.yml`, results on the `ci-results` branch). The release APK is
+signed with the app's own key, which is never in the repository.
+
 ## Arabic edition
 `ar/` is the same app in Arabic (right to left, no translation, Saudi prayer times by Umm al-Qura), installable on its
 own from `/ar/`. It shares the listener model and ONNX Runtime with the English app. Its UI font is IBM Plex Sans

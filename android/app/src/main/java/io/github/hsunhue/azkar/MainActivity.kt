@@ -1,0 +1,362 @@
+package io.github.hsunhue.azkar
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.util.Log
+import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.ConsoleMessage
+import android.webkit.GeolocationPermissions
+import android.webkit.PermissionRequest
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import androidx.activity.ComponentActivity
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.SystemBarStyle
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.webkit.WebViewAssetLoader
+import org.json.JSONObject
+import java.util.Locale
+import kotlin.math.max
+
+/**
+ * The app: the same pages as the web app (bundled, offline), in a WebView, with the phone's own pieces added:
+ * listening with the screen off, reminders set on the phone, vibration, files, sharing and the Back button.
+ */
+class MainActivity : ComponentActivity() {
+    companion object {
+        const val HOST = "appassets.androidplatform.net"
+        const val SITE = "https://hsun-hue.github.io/azkar/"
+        const val ACTION_STOP_LISTENING = "io.github.hsunhue.azkar.STOP_LISTENING"
+        const val EXTRA_GO = "go"
+        private const val TAG = "Azkar"
+    }
+
+    lateinit var web: AzkarWebView
+        private set
+    lateinit var prefs: SharedPreferences
+        private set
+    private lateinit var root: FrameLayout
+    private lateinit var loader: WebViewAssetLoader
+    private var listening = false
+    private var pendingMic: PermissionRequest? = null
+    private var pendingGeo: GeolocationPermissions.Callback? = null
+    private var pendingGeoOrigin: String? = null
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
+    private var saveText: String? = null
+    private var bg = Color.rgb(20, 18, 16)
+
+    private val micPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        pendingMic?.let { if (ok) it.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else it.deny() }
+        pendingMic = null
+    }
+    private val geoPerm = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
+        pendingGeo?.invoke(pendingGeoOrigin, res.values.any { it }, false)
+        pendingGeo = null
+        pendingGeoOrigin = null
+    }
+    private val notifPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ ->
+        js("window.__azPermDone && window.__azPermDone(${q(Bridge.notifState(this))})")
+    }
+    private val openDoc = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        fileCallback?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
+        fileCallback = null
+    }
+    private val createDoc = registerForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val text = saveText
+        saveText = null
+        if (uri != null && text != null) {
+            val ok = try {
+                contentResolver.openOutputStream(uri, "wt")?.use { it.write(text.toByteArray()) } != null
+            } catch (e: Exception) {
+                Log.w(TAG, "backup", e); false
+            }
+            val ar = edition() == "ar"
+            val msg = if (ok) (if (ar) "حُفظت النسخة الاحتياطية" else "Backup saved")
+            else (if (ar) "تعذّر حفظ النسخة الاحتياطية" else "Couldn't save the backup")
+            js("window.toast && toast(${q(msg)})")
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
+        super.onCreate(savedInstanceState)
+        prefs = getSharedPreferences("azkar", MODE_PRIVATE)
+        Notify.channels(this)
+        if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true)
+
+        root = FrameLayout(this)
+        root.setBackgroundColor(bg)
+        setContentView(root)
+        ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(bars.left, bars.top, bars.right, max(bars.bottom, ime.bottom))
+            WindowInsetsCompat.CONSUMED
+        }
+
+        val www = WwwHandler(this)
+        loader = WebViewAssetLoader.Builder()
+            .setDomain(HOST)
+            .addPathHandler("/model/", ModelHandler(this, www))
+            .addPathHandler("/", www)
+            .build()
+        makeWebView()
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = back()
+        })
+
+        web.loadUrl(startUrl(goOf(intent)))
+        ModelHandler.tidy(this)
+        Reminders.schedule(this)
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun makeWebView() {
+        web = AzkarWebView(this)
+        web.setBackgroundColor(bg)
+        root.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        web.settings.apply {
+            javaScriptEnabled = true
+            domStorageEnabled = true
+            mediaPlaybackRequiresUserGesture = false
+            allowFileAccess = false
+            allowContentAccess = false
+            setGeolocationEnabled(true)
+            setSupportZoom(false)
+            builtInZoomControls = false
+            displayZoomControls = false
+            userAgentString = "$userAgentString AzkarAndroid/${BuildConfig.VERSION_NAME}"
+        }
+        // the page keeps its full priority while it listens with the screen off
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
+        web.webViewClient = Client()
+        web.webChromeClient = Chrome()
+        web.addJavascriptInterface(Bridge(this), "AzkarNative")
+    }
+
+    private inner class Client : WebViewClient() {
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+            loader.shouldInterceptRequest(request.url)
+
+        override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+            val u = request.url
+            if (u.host == HOST) return false
+            try {
+                startActivity(Intent(Intent.ACTION_VIEW, u))
+            } catch (_: ActivityNotFoundException) {
+            }
+            return true
+        }
+
+        override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+            // the page's process was ended (memory): open the page again rather than close the app
+            Log.w(TAG, "page process gone (crashed: ${detail.didCrash()}); reopening")
+            if (listening) setListening(false, "", "", "")
+            keepScreenOn(false)
+            root.removeView(view)
+            view.destroy()
+            makeWebView()
+            web.loadUrl(startUrl(null))
+            return true
+        }
+    }
+
+    private inner class Chrome : WebChromeClient() {
+        override fun onPermissionRequest(request: PermissionRequest) {
+            runOnUiThread {
+                val audio = PermissionRequest.RESOURCE_AUDIO_CAPTURE
+                if (request.origin.host != HOST || !request.resources.contains(audio)) {
+                    request.deny()
+                } else if (has(Manifest.permission.RECORD_AUDIO)) {
+                    request.grant(arrayOf(audio))
+                } else {
+                    pendingMic?.deny()
+                    pendingMic = request
+                    micPerm.launch(Manifest.permission.RECORD_AUDIO)
+                }
+            }
+        }
+
+        override fun onPermissionRequestCanceled(request: PermissionRequest) {
+            if (pendingMic === request) pendingMic = null
+        }
+
+        override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) {
+            if (has(Manifest.permission.ACCESS_COARSE_LOCATION) || has(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                callback.invoke(origin, true, false)
+                return
+            }
+            pendingGeo = callback
+            pendingGeoOrigin = origin
+            geoPerm.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        }
+
+        override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: WebChromeClient.FileChooserParams): Boolean {
+            fileCallback?.onReceiveValue(null)
+            fileCallback = callback
+            return try {
+                openDoc.launch(arrayOf("*/*"))
+                true
+            } catch (_: ActivityNotFoundException) {
+                fileCallback = null
+                false
+            }
+        }
+
+        override fun onConsoleMessage(m: ConsoleMessage): Boolean {
+            val level = if (m.messageLevel() == ConsoleMessage.MessageLevel.ERROR) Log.ERROR else Log.INFO
+            Log.println(level, "AzkarPage", "${m.message()} (${m.sourceId()}:${m.lineNumber()})")
+            return true
+        }
+    }
+
+    // The phone's Back button: the page closes what is open or goes home; at home the app steps aside.
+    private fun back() {
+        web.evaluateJavascript("(function(){try{return !!(window.__azBack&&window.__azBack())}catch(e){return false}})()") { r ->
+            if (r != "true") moveTaskToBack(true)
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.action == ACTION_STOP_LISTENING) {
+            js("window.stopListening && stopListening()")
+            return
+        }
+        goOf(intent)?.let { js("location.hash = '#go=$it'") }
+    }
+
+    private fun goOf(i: Intent?): String? = i?.getStringExtra(EXTRA_GO)?.takeIf { Regex("^[a-z]{2,12}$").matches(it) }
+
+    override fun onResume() {
+        super.onResume()
+        web.onResume()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (!listening) web.onPause()
+    }
+
+    override fun onDestroy() {
+        if (listening) ListenService.stop(this)
+        root.removeView(web)
+        web.destroy()
+        super.onDestroy()
+    }
+
+    // ---------------------------------------------------------------- what the page asks of the phone (Bridge)
+    fun edition(): String = prefs.getString("edition", null) ?: if (Locale.getDefault().language == "ar") "ar" else "en"
+
+    fun setEdition(e: String) {
+        if (e != "en" && e != "ar") return
+        prefs.edit().putString("edition", e).apply()
+        if (listening) setListening(false, "", "", "")
+        keepScreenOn(false)
+        web.loadUrl(startUrl(null))
+    }
+
+    fun startUrl(go: String?): String =
+        "https://$HOST/" + (if (edition() == "ar") "ar/" else "") + (if (go != null) "#go=$go" else "")
+
+    fun setListening(on: Boolean, title: String, text: String, stop: String) {
+        if (!on && !listening) return
+        listening = on
+        web.keepAlive = on
+        if (on) ListenService.start(this, title, text, stop) else ListenService.stop(this)
+    }
+
+    fun keepScreenOn(on: Boolean) {
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+
+    fun saveFile(name: String, text: String) {
+        saveText = text
+        try {
+            createDoc.launch(name)
+        } catch (_: ActivityNotFoundException) {
+            saveText = null
+        }
+    }
+
+    fun share(json: String) {
+        val o = try { JSONObject(json) } catch (_: Exception) { JSONObject() }
+        val url = o.optString("url").replace("https://$HOST/", SITE)
+        val text = listOf(o.optString("text"), url).filter { it.isNotBlank() }.joinToString("\n")
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        if (o.optString("title").isNotBlank()) send.putExtra(Intent.EXTRA_SUBJECT, o.optString("title"))
+        try {
+            startActivity(Intent.createChooser(send, null))
+        } catch (_: ActivityNotFoundException) {
+        }
+    }
+
+    fun requestNotifPermission() {
+        prefs.edit().putBoolean("askedNotif", true).apply()
+        if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) {
+            notifPerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            js("window.__azPermDone && window.__azPermDone(${q(Bridge.notifState(this))})")
+        }
+    }
+
+    fun openNotificationSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName))
+        } catch (_: ActivityNotFoundException) {
+            try {
+                startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+            } catch (_: ActivityNotFoundException) {
+            }
+        }
+    }
+
+    fun openExactSettings() {
+        if (Build.VERSION.SDK_INT >= 31) try {
+            startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
+        } catch (_: ActivityNotFoundException) {
+        }
+    }
+
+    // the bars around the page take the page's own background (dark or light theme)
+    fun setBars(r: Int, g: Int, b: Int) {
+        bg = Color.rgb(r, g, b)
+        root.setBackgroundColor(bg)
+        web.setBackgroundColor(bg)
+        val light = (0.299 * r + 0.587 * g + 0.114 * b) > 150
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
+    }
+
+    fun has(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+    fun js(code: String) = runOnUiThread { if (!isDestroyed) web.evaluateJavascript(code, null) }
+
+    private fun q(s: String): String = JSONObject.quote(s)
+}
