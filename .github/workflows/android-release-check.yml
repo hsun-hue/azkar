@@ -1,7 +1,7 @@
 name: Android release check
 
 # Checks the signed release APK the way a phone will: Android's own signature check (apksigner), the certificate it
-# must carry, then install and launch on an emulator. android/release.json names the APK (kept on the release-apk
+# must carry, then on an emulator: the previous release (if named) installed and updated by this one, and launch. android/release.json names the APK (kept on the release-apk
 # branch) and what it must match; updating that file runs this check. Results go to the ci-verify branch.
 on:
   push:
@@ -28,11 +28,13 @@ jobs:
           r = json.load(open("android/release.json"))
           for k in ("version", "branch", "file", "apk_sha256", "cert_sha256"):
               print(f"REL_{k.upper()}={r[k]}")
+          print(f"REL_UPGRADE_FROM={r.get('upgrade_from', '')}")
           PY
           cat /tmp/rel/env >> "$GITHUB_ENV"
           set -a; . /tmp/rel/env; set +a
           git fetch -q --depth 1 origin "$REL_BRANCH"
           git show "FETCH_HEAD:$REL_FILE" > /tmp/rel/azkar.apk
+          if [ -n "$REL_UPGRADE_FROM" ]; then git show "FETCH_HEAD:$REL_UPGRADE_FROM" > /tmp/rel/previous.apk; fi
           echo "$REL_APK_SHA256  /tmp/rel/azkar.apk" | sha256sum -c 2>&1 | tee /tmp/verify/apk_sha256.txt
           cp android/release.json /tmp/verify/
 
@@ -65,7 +67,7 @@ jobs:
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -no-boot-anim -camera-back none -camera-front none
           disable-animations: true
-          script: bash android/ci/verify_release.sh
+          script: bash .github/release-check/upgrade.sh && bash android/ci/verify_release.sh
 
       - name: Publish the results (ci-verify branch)
         if: always()
