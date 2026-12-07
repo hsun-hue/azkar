@@ -21,26 +21,31 @@ jobs:
 
       - name: The release APK
         run: |
+          set -euo pipefail
           mkdir -p /tmp/rel /tmp/verify
-          python3 - <<'PY' >> "$GITHUB_ENV"
+          python3 - > /tmp/rel/env <<'PY'
           import json
           r = json.load(open("android/release.json"))
           for k in ("version", "branch", "file", "apk_sha256", "cert_sha256"):
               print(f"REL_{k.upper()}={r[k]}")
           PY
+          cat /tmp/rel/env >> "$GITHUB_ENV"
+          set -a; . /tmp/rel/env; set +a
           git fetch -q --depth 1 origin "$REL_BRANCH"
           git show "FETCH_HEAD:$REL_FILE" > /tmp/rel/azkar.apk
-          echo "$REL_APK_SHA256  /tmp/rel/azkar.apk" | sha256sum -c | tee /tmp/verify/apk_sha256.txt
+          echo "$REL_APK_SHA256  /tmp/rel/azkar.apk" | sha256sum -c 2>&1 | tee /tmp/verify/apk_sha256.txt
           cp android/release.json /tmp/verify/
 
       - name: Signature, as Android checks it
         run: |
+          set -euo pipefail
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           echo "build-tools: $BT" | tee /tmp/verify/tools.txt
-          "$BT/apksigner" verify --verbose --print-certs /tmp/rel/azkar.apk | tee /tmp/verify/apksigner.txt
+          "$BT/apksigner" verify --verbose --print-certs /tmp/rel/azkar.apk 2>&1 | tee /tmp/verify/apksigner.txt
           grep -q "Verified using v2 scheme (APK Signature Scheme v2): true" /tmp/verify/apksigner.txt
           grep -i "certificate SHA-256 digest" /tmp/verify/apksigner.txt | grep -qi "$REL_CERT_SHA256"
-          "$BT/aapt2" dump badging /tmp/rel/azkar.apk | head -8 | tee /tmp/verify/badging.txt
+          "$BT/aapt2" dump badging /tmp/rel/azkar.apk > /tmp/verify/badging.txt 2>&1
+          head -4 /tmp/verify/badging.txt
           echo "SIGNATURE OK" | tee -a /tmp/verify/summary.txt
 
       - name: Enable KVM for the emulator
