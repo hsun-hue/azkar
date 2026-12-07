@@ -306,6 +306,7 @@ def main():
     time.sleep(0.5)
     p.js("""(() => {
       localStorage.setItem('az_automic', 'false');
+      localStorage.setItem('az_recSessions', 'true');              // keep this session's recording, as the owner can
       navigator.mediaDevices.getUserMedia = async () => {          // the test recording stands in for the microphone
         const ac = new AudioContext();
         const buf = await ac.decodeAudioData(await (await fetch('/test/tahmid10.wav')).arrayBuffer());
@@ -357,6 +358,22 @@ def main():
     time.sleep(2)
     svc = adb("shell", "dumpsys", "activity", "services", PKG)
     check("ListenService" not in svc, "listening service gone once listening stops")
+    # ---- the session's recording: its audio as the listener heard it, and the log of what the app counted
+    time.sleep(1)
+    ls = adb("shell", "run-as", PKG, "ls", "-l", "files/recordings")
+    jn = re.search(r"(azkar-\S+\.json)", ls)
+    js = adb("shell", "run-as", PKG, "cat", "files/recordings/" + jn.group(1)) if jn else ""
+    try:
+        lg = json.loads(js)["log"]
+        voice = sum(e.get("step", 0) for e in lg if e["type"] == "voice")
+        kinds = sorted({e["type"] for e in lg})
+    except Exception as ex:
+        voice, kinds = -1, [repr(ex)[:80]]
+    wav = re.search(r"\s(\d+)\s+\S+\s+\S+\s+(azkar-\S+\.wav)", ls)
+    secs = (int(wav.group(1)) - 44) / 32000 if wav else 0
+    summ = p.js("JSON.parse(AzkarNative.recSummary())")
+    check(wav and secs > 15 and voice == 10 and "dhikr" in kinds and "start" in kinds and summ and summ.get("count") == 1,
+          "the session's recording kept: its audio and a log of the 10 counts", f"{secs:.1f} s of audio, voice counts {voice}, {kinds}, {summ}")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
     check(p.js("!document.getElementById('home').classList.contains('hidden')"), "Back from a session goes home")

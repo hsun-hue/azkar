@@ -43,6 +43,15 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun compass(on: Boolean, lat: Double, lng: Double) = ui { if (on) a.compass.start(lat, lng) else a.compass.stop() }
     @JavascriptInterface fun openChannelSettings(id: String) = ui { a.openChannelSettings(id) }
 
+    // recordings of listening sessions (Settings → Listening), for measuring the listener on the owner's own recitation
+    @JavascriptInterface fun recBegin(name: String): Boolean = Recordings.begin(a, name)
+    @JavascriptInterface fun recAudio(b64: String) = Recordings.append(b64)
+    @JavascriptInterface fun recCheck(log: String) = Recordings.checkpoint(a, log)
+    @JavascriptInterface fun recEnd(log: String) = Recordings.end(a, log)
+    @JavascriptInterface fun recSummary(): String = Recordings.summary(a)
+    @JavascriptInterface fun recDelete() = Recordings.deleteAll(a)
+    @JavascriptInterface fun recSave() = ui { a.saveRecordings() }
+
     companion object {
         /** "granted", "default" (never asked yet) or "denied", as the web's Notification.permission */
         fun notifState(a: MainActivity): String = when {

@@ -106,6 +106,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    // the listening sessions' recordings, saved as one zip wherever the owner picks (Drive, Downloads, …)
+    private val createZip = registerForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri == null) return@registerForActivityResult
+        Thread {
+            val n = try { Recordings.zipTo(this, uri) } catch (e: Exception) { Log.w(TAG, "recordings", e); -1 }
+            runOnUiThread { js("window.__azRecSaved && __azRecSaved($n)") }
+        }.start()
+    }
+
+    fun saveRecordings() {
+        val stamp = java.text.SimpleDateFormat("yyyy-MM-dd-HHmm", java.util.Locale.US).format(java.util.Date())
+        try {
+            createZip.launch("azkar-recordings-$stamp.zip")
+        } catch (_: ActivityNotFoundException) {
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(SystemBarStyle.dark(Color.TRANSPARENT), SystemBarStyle.dark(Color.TRANSPARENT))
         super.onCreate(savedInstanceState)

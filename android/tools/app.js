@@ -28,6 +28,9 @@
       none: (d, dir) => `لا توجد بوصلة في هذا الهاتف. اتجهي ${d}° مع عقارب الساعة من الشمال (${dir}).`, reading: "جارٍ قراءة البوصلة…",
       hint: "أبعدي الهاتف عن المعادن والمغناطيس وسمّاعات الأذن.", myLoc: "موقعي",
       dirs: ["الشمال", "الشمال الشرقي", "الشرق", "الجنوب الشرقي", "الجنوب", "الجنوب الغربي", "الغرب", "الشمال الغربي"], card: ["ش", "ق", "ج", "غ"] },
+    rec: { title: "حفظ تسجيلات جلسات الاستماع", note: "للمساعدة على تحسين الاستماع: صوت كل جلسة كما سمعه التطبيق، وما عدّه. تبقى على هذا الهاتف حتى تحفظيها أو تحذفيها.",
+      none: "لا تسجيلات بعد.", some: (n, m, mb) => `${n} ${n === 1 ? "تسجيل" : "تسجيلات"} · ${m} د · ${mb} م.ب`, save: "حفظها…", del: "حذفها",
+      sure: "حذف كل التسجيلات؟", saved: (n) => `حُفظ ${n} ${n === 1 ? "تسجيل" : "تسجيلات"}`, failed: "تعذّر الحفظ", on: "يُسجَّل" },
     tasbih: "المسبحة", reset: "تصفير", back: "رجوع", smaller: "تصغير الخط", bigger: "تكبير الخط", focus: "النص والعدّاد فقط", list: "كل الأذكار",
     months: ["محرّم", "صفر", "ربيع الأول", "ربيع الآخر", "جمادى الأولى", "جمادى الآخرة", "رجب", "شعبان", "رمضان", "شوّال", "ذو القعدة", "ذو الحجة"],
     hsuffix: "هـ", next: "الصلاة التالية", nextTag: "التالية", until: "بعد", adh: "الأذكار", adhDone: "تمّت ✓",
@@ -50,6 +53,9 @@
       none: (d, dir) => `This phone has no compass. Face ${d}° clockwise from north (${dir}).`, reading: "Reading the compass…",
       hint: "Keep the phone away from metal, magnets and earbuds.", myLoc: "My location",
       dirs: ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"], card: ["N", "E", "S", "W"] },
+    rec: { title: "Keep recordings of my listening sessions", note: "To help improve the listener: each session's audio as the app heard it, and what it counted. They stay on this phone until you save or delete them.",
+      none: "No recordings yet.", some: (n, m, mb) => `${n} recording${n === 1 ? "" : "s"} · ${m} min · ${mb} MB`, save: "Save them…", del: "Delete them",
+      sure: "Delete all the recordings?", saved: (n) => `Saved ${n} recording${n === 1 ? "" : "s"}`, failed: "Couldn't save them", on: "recording" },
     tasbih: "Tasbīḥ", reset: "Reset", back: "Back", smaller: "Smaller text", bigger: "Larger text", focus: "Only the text and the counter", list: "All adhkār",
     months: ["Muḥarram", "Ṣafar", "Rabīʿ al-Awwal", "Rabīʿ al-Ākhir", "Jumādā al-Ūlā", "Jumādā al-Ākhirah", "Rajab", "Shaʿbān", "Ramaḍān", "Shawwāl", "Dhū al-Qaʿdah", "Dhū al-Ḥijjah"],
     hsuffix: "AH", next: "Next prayer", nextTag: "next", until: "in", adh: "Adhkār", adhDone: "Done ✓",
@@ -256,6 +262,106 @@
       for (const [b, label] of [[smaller, L.smaller], [bigger, L.bigger]]) if (b) { b.className = "appIcon txt"; b.setAttribute("aria-label", label); }
       iconBtn($id("btnFocus"), ICON.focus, L.focus);
       iconBtn($id("btnList"), ICON.list, L.list);
+    }
+  }
+
+  // ---------------------------------------------------------------- recordings of listening sessions (when turned on):
+  // the audio exactly as the listener got it, and a log of what the app did, so the listener can be measured on the
+  // owner's own recitation. The phone keeps them (Recordings.kt) until he saves them as one zip or deletes them.
+  const recOn = () => pref("recSessions", false) === true;
+  let rec = null;
+  const recT = () => (rec ? +(rec.samples / 16000).toFixed(2) : 0);
+  function recLog(type, o) { if (rec) rec.log.push(Object.assign({ t: recT(), type }, o || {})); }
+  function recBegin() {
+    if (rec || !recOn()) return;
+    const d = new Date(), p = (n) => String(n).padStart(2, "0");
+    const name = `azkar-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}-${AR ? "ar" : "en"}-${state.period || ""}`;
+    let ok = false; try { ok = N.recBegin(name); } catch (_) {}
+    if (!ok) return;
+    rec = { name, samples: 0, buf: [], n: 0, flushes: 0, log: [] };
+    const S = state.settings || {};
+    recLog("start", { edition: AR ? "ar" : "en", period: state.period, engine: S.engine, tolerance: S.tolerance, app: (() => { try { return N.version(); } catch (_) { return ""; } })(),
+      started: d.toISOString() });
+    recDhikr();
+  }
+  function recDhikr() {
+    const z = typeof active === "function" ? active() : null;
+    if (z) recLog("dhikr", { id: z.id, title: z.title || "", target: z.target, count: countOf(z.id), arabic: z.arabic || "", sk: z.sk || "" });
+  }
+  function recFlush() {
+    if (!rec || !rec.n) return;
+    const pcm = new Int16Array(rec.n); let o = 0;
+    for (const c of rec.buf) { pcm.set(c, o); o += c.length; }
+    rec.buf = []; rec.n = 0;
+    const u8 = new Uint8Array(pcm.buffer); let bin = "";
+    for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+    try { N.recAudio(btoa(bin)); } catch (_) {}
+    if (++rec.flushes % 15 === 0) try { N.recCheck(recJSON()); } catch (_) {}   // the log so far, every 15 s or so
+  }
+  const recJSON = () => JSON.stringify({ v: 1, rate: 16000, name: rec.name, log: rec.log });
+  function recEnd() {
+    if (!rec) return;
+    recFlush(); recLog("end", { count: (() => { const z = typeof active === "function" ? active() : null; return z ? countOf(z.id) : null; })() });
+    try { N.recEnd(recJSON()); } catch (_) {}
+    rec = null; recRow();
+  }
+  window.__azRec = {
+    audio(buf) {                         // 16 kHz samples, as sent to the listener
+      if (!rec) recBegin();
+      if (!rec) return;
+      const s = new Int16Array(buf.length);
+      for (let i = 0; i < buf.length; i++) { const v = Math.max(-1, Math.min(1, buf[i])); s[i] = v < 0 ? v * 32768 : v * 32767; }
+      rec.buf.push(s); rec.n += s.length; rec.samples += s.length;
+      if (rec.n >= 16000) recFlush();
+    },
+  };
+  const bump0 = window.bump;
+  window.bump = function (step, source) {
+    const r = bump0.apply(this, arguments);
+    if (rec) { const z = active(); recLog(source !== undefined ? "voice" : step > 0 ? "tap" : "undo", { step, count: z ? countOf(z.id) : null, heard: source !== undefined ? String(source || "").slice(-40) : undefined }); }
+    return r;
+  };
+  const setActive0 = window.setActive;
+  window.setActive = function () { const r = setActive0.apply(this, arguments); recDhikr(); return r; };
+  const onHeard0 = window.onHeard;
+  window.onHeard = function (res, z) {
+    const before = state.pos, r = onHeard0.apply(this, arguments);
+    if (rec && res && res.ok) {
+      if (state.pos !== before) recLog("pos", { pos: state.pos });
+      if (res.heard && res.heard !== rec.heard) { rec.heard = res.heard; recLog("heard", { heard: res.heard.slice(-24) }); }
+    }
+    return r;
+  };
+  const stopLocal0 = window.stopLocal;
+  window.stopLocal = async function () { const r = await stopLocal0.apply(this, arguments); recEnd(); return r; };
+  window.addEventListener("pagehide", recEnd);
+
+  // Settings → Listening: the switch, and what is kept
+  function recRow() {
+    const box = $id("recBox"); if (!box) return;
+    let sum = { count: 0, bytes: 0, minutes: 0 };
+    try { sum = JSON.parse(N.recSummary()); } catch (_) {}
+    const line = $id("recLine"); line.innerHTML = "";
+    if (!sum.count) { line.append(document.createTextNode(L.rec.none)); return; }
+    line.append(document.createTextNode(L.rec.some(sum.count, Math.max(1, Math.round(sum.minutes)), (sum.bytes / 1048576).toFixed(1)) + " · "));
+    const sv = mk("button", "linkish", L.rec.save); sv.type = "button"; sv.onclick = () => { tick(); try { N.recSave(); } catch (_) {} };
+    const dl = mk("button", "linkish", L.rec.del); dl.type = "button";
+    dl.onclick = () => { if (!confirm(L.rec.sure)) return; try { N.recDelete(); } catch (_) {} recRow(); };
+    line.append(sv, document.createTextNode(" · "), dl);
+  }
+  window.__azRecSaved = (n) => { window.toast && toast(n >= 0 ? L.rec.saved(n) : L.rec.failed, 3500); recRow(); };
+  {
+    const h = [...document.querySelectorAll("#settingsModal h4")][0], grid = h && h.nextElementSibling;
+    if (grid) {
+      const box = mk("div"); box.id = "recBox"; box.style.cssText = "margin:.6rem 0 .2rem";
+      const lab = mk("label", "chk"), cb = mk("input"); cb.type = "checkbox"; cb.id = "sRec"; cb.checked = recOn();
+      lab.append(cb, document.createTextNode(" " + L.rec.title));
+      cb.onchange = () => { setPref("recSessions", cb.checked); if (!cb.checked && rec) recEnd(); };
+      const note = mk("p", "faint", L.rec.note); note.style.cssText = "font-size:.75rem;margin:-.2rem 0 .3rem";
+      const line = mk("p", "faint"); line.id = "recLine"; line.style.cssText = "font-size:.75rem;margin:0";
+      box.append(lab, note, line); grid.after(box);
+      new MutationObserver(() => { if ($id("settingsModal").classList.contains("open")) { cb.checked = recOn(); recRow(); } })
+        .observe($id("settingsModal"), { attributes: true, attributeFilter: ["class"] });
     }
   }
 

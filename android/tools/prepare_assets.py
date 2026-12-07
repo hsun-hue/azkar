@@ -119,6 +119,10 @@ def patch_page(ed, cfg):
     # if the page is ever slowed in the background, the microphone itself keeps the listener fed
     s = once(s, "me.pending.push(Float32Array.from(out));",
              "me.pending.push(Float32Array.from(out));\n      if (window.AzkarNative && me.started && document.hidden && !me.inflight && me.pending.reduce((a, c) => a + c.length, 0) >= 4000) sendLocal();", f)
+    # recordings of listening sessions (app.js, when the owner turns them on): the audio as the listener gets it
+    s = once(s, "  let o = 0; local.pending.forEach((c) => { buf.set(c, o); o += c.length; }); local.pending = [];",
+             "  let o = 0; local.pending.forEach((c) => { buf.set(c, o); o += c.length; }); local.pending = [];\n"
+             "  if (window.__azRec && n) window.__azRec.audio(buf);", f)
     # the Tasbīḥ counter counts a tap that lifts where it landed: Android's Back swipe starts at the screen's edge, and
     # its touch is taken back (pointercancel), so it no longer counts on its way out
     s = once(s, 'document.getElementById("tPad").addEventListener("pointerdown", (e) => { if (e.isPrimary) count(1); });',
