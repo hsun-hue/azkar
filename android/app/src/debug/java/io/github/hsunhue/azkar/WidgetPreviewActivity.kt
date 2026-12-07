@@ -48,9 +48,9 @@ class WidgetPreviewActivity : Activity() {
             }
         }
         add("Prayer times · 4×2", Widgets.prayerViews(this, d, now, true), 320, 140)
-        add("Prayer times · 2×1", Widgets.prayerViews(this, d, now, false), 160, 62)
-        add("Today's adhkār · 4×1", Widgets.adhkarViews(this, d, now, true), 320, 64)
-        add("Today's adhkār · 2×1", Widgets.adhkarViews(this, d, now, false), 160, 62)
+        add("Prayer times · 2×1", Widgets.prayerViews(this, d, now, false), 160, 80)
+        add("Today's adhkār · 4×1", Widgets.adhkarViews(this, d, now, true), 320, 80)
+        add("Today's adhkār · 2×1", Widgets.adhkarViews(this, d, now, false), 160, 80)
         add("Before the app has run once", Widgets.prayerViews(this, null, now, true), 320, 140)
         setContentView(ScrollView(this).apply { addView(col) })
         File(filesDir, "widget_preview.txt").writeText(report.toString())
