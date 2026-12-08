@@ -167,6 +167,10 @@ def main():
           "model kept in the app's own files, as one file", files.strip().replace("\n", " | "))
     bad, seen = model_sums()
     check(not bad, "kept model matches its SHA-256 (worked out on the phone)", f"{seen} {model_log()}")
+    pkg = adb("shell", "dumpsys", "package", PKG)
+    tele = [l.strip() for l in adb("logcat", "-d").splitlines() if "ORTTelemetry" in l or "TelemetryInitializer" in l or "HttpClient" in l]
+    check("telemetry" not in pkg.lower() and not tele, "ONNX Runtime's usage telemetry is not in the app and never starts",
+          (tele[:2] or [l.strip() for l in pkg.splitlines() if "elemetry" in l][:2]))
     if p.js("!!document.getElementById('btnLocOk') && !document.getElementById('btnLocOk').closest('.hidden')"):
         p.js("document.getElementById('btnLocOk').click()")
     time.sleep(1)
@@ -375,7 +379,7 @@ def main():
     kinds = sorted({e["type"] for e in lg})
     first = lg[0] if lg else {}
     check(secs > 15 and voice == 10 and "dhikr" in kinds and first.get("listener") == "phone" and first.get("counting") == "new" and summ and summ.get("count") == 1,
-          "the session's recording kept: the phone's audio and a log of the 10 counts", f"{secs:.1f} s of audio, voice counts {voice}, {kinds}, {first.get('listener')}/{first.get('counting')}, {summ}")
+          "the session's recording kept: the phone's audio and a log of the 10 counts", f"{secs:.1f} s of audio, voice counts {voice}, {kinds}, {first.get('listener')}/{first.get('counting')}, {summ}, model per 0.48 s: {next((e for e in lg if e['type'] == 'perf'), {})}")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
     check(p.js("!document.getElementById('home').classList.contains('hidden')"), "Back from a session goes home")

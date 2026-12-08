@@ -436,6 +436,7 @@
     if (!me || !me.native) return;
     if (o.final) { if (me.final) me.final(); return; }
     me.level = Math.max(o.lvl || 0, me.level * 0.85);
+    if (o.ms) { me.ms = (me.ms || 0) + o.ms; me.chunks = (me.chunks || 0) + 1; }
     if (rec) rec.samples = o.n;                       // the recording and its log on the microphone's clock
     me.queue.push(o);
     pump(me);
@@ -451,6 +452,7 @@
     local = null;
     const z = active();
     try { onHeard(await (await fetch("/api/listen/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json(), z); } catch (_) {}
+    if (me.chunks) recLog("perf", { chunks: me.chunks, ms: +(me.ms / me.chunks).toFixed(1), threads: window.__azEarStatus().threads });
     recEnd();
     setMicUi(false, "");
   }

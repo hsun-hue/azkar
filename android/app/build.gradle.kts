@@ -41,6 +41,13 @@ android {
     }
 }
 
+// the released app is for the phone (64-bit ARM): the emulator's x86 libraries stay out of it
+androidComponents {
+    onVariants(selector().withBuildType("release")) { v ->
+        v.packaging.jniLibs.excludes.add("lib/x86_64/**")
+    }
+}
+
 kotlin {
     jvmToolchain(17)
 }

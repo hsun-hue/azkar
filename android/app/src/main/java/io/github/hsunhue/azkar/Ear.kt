@@ -108,6 +108,7 @@ object Ear {
             specs[name] = (o.getString("type") == "int64") to dims
         }
         val e = OrtEnvironment.getEnvironment()
+        try { e.setTelemetry(false) } catch (_: Exception) {}           // nothing about the listener leaves the phone
         threads = Runtime.getRuntime().availableProcessors().let { (it / 2).coerceIn(1, 4) }
         val opts = OrtSession.SessionOptions().apply {
             setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
@@ -318,7 +319,9 @@ object Ear {
                         while (fb.frames() >= T) {
                             fb.peek(feats, T)
                             fb.drop(chunk)
-                            send(run.chunk(feats), samples, peak, false)
+                            val t0 = SystemClock.elapsedRealtimeNanos()
+                            val lp = run.chunk(feats)
+                            send(lp, samples, peak, (SystemClock.elapsedRealtimeNanos() - t0) / 1e6)
                             peak = 0f
                         }
                     }
@@ -327,13 +330,13 @@ object Ear {
                     while (fb.frames() >= T) {
                         fb.peek(feats, T)
                         fb.drop(chunk)
-                        send(run.chunk(feats), samples, peak, false)
+                        send(run.chunk(feats), samples, peak, 0.0)
                     }
                     if (fb.frames() > 0) {
                         fb.padTo(T)
                         fb.peek(feats, T)
                         fb.drop(fb.frames())
-                        send(run.chunk(feats), samples, peak, false)
+                        send(run.chunk(feats), samples, peak, 0.0)
                     }
                 } catch (e: Throwable) {
                     Log.w(TAG, "listening stopped", e)
@@ -345,7 +348,8 @@ object Ear {
 
         private val scratch = DoubleArray(64)
 
-        private fun send(lp: FloatArray, samples: Long, peak: Float, final: Boolean) {
+        /** what the model heard in a chunk, to the page; ms: how long the model took over it */
+        private fun send(lp: FloatArray, samples: Long, peak: Float, ms: Double) {
             val v = letters.units
             val frames = lp.size / v
             val c = letters.classes
@@ -361,7 +365,7 @@ object Ear {
             for (x in q) bytes.putFloat(x)
             val o = JSONObject().put("n", samples).put("lvl", round(peak * 1000.0) / 1000).put("c", c)
                 .put("f", Base64.encodeToString(bytes.array(), Base64.NO_WRAP)).put("u", u).put("p", p)
-            if (final) o.put("final", true)
+                .put("ms", round(ms * 10) / 10)
             sink?.invoke(o.toString())
         }
     }
