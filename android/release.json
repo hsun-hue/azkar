@@ -1,9 +1,9 @@
 {
- "version": "1.0.13",
- "versionCode": 13,
+ "version": "1.0.17",
+ "versionCode": 17,
  "branch": "release-apk",
- "file": "azkar-1.0.13.apk",
- "apk_sha256": "2e4c5499b22eb222615ad605ec888e84525b4ec3e7e04d8486b2122d110d6cf8",
+ "file": "azkar-1.0.17.apk",
+ "apk_sha256": "db0aca39df8c656dc0d804d4158c7fa0303c91756d1c39c1a2e662bb2796d62f",
  "cert_sha256": "a4b322db4558570b618215b7bdc65ea5f818a83f15af1d66cf08f842e7585505",
- "upgrade_from": "azkar-1.0.12.apk"
+ "upgrade_from": "azkar-1.0.13.apk"
 }
