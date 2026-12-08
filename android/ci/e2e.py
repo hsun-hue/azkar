@@ -163,8 +163,9 @@ def main():
     check(e.get("ready") and e.get("native"), "the phone's own listener ready after the first-run model download",
           f"{secs:.0f}s, notes {notes}, error {e.get('error')}, {ear_log()}")
     files = adb("shell", "run-as", PKG, "ls", "-l", "files/model")
-    check(MANIFEST["model"] + "\n" in files + "\n" and ".part" not in files and ".tmp" not in files,
-          "model kept in the app's own files, as one file", files.strip().replace("\n", " | ") + f" {model_log()}")
+    asked = [l for l in model_log() if "asked for" in l and "(AzkarEarLoad)" not in l]
+    check(MANIFEST["model"] + "\n" in files + "\n" and ".part" not in files and ".tmp" not in files and not asked,
+          "model kept in the app's own files, as one file; the page never asked for it", files.strip().replace("\n", " | ") + f" {asked or model_log()}")
     bad, seen = model_sums()
     check(not bad, "kept model matches its SHA-256 (worked out on the phone)", f"{seen} {model_log()}")
     pkg = adb("shell", "dumpsys", "package", PKG)

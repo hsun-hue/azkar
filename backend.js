@@ -119,7 +119,8 @@
   // Load the model once the page is cross-origin isolated (the service worker's headers), so it can use several cores.
   const startLoad = () => { if (!startLoad.done) { startLoad.done = true; call("load", { base: new URL("model/", location.href).href }); } };
   // (the Android app's own listener, when it runs the model itself, needs none of this: window.__azEarOn)
-  if (!window.__azEarOn && (window.crossOriginIsolated || !("serviceWorker" in navigator))) startLoad();
+  if (window.__azEarOn) { /* the model is the phone's */ }
+  else if (window.crossOriginIsolated || !("serviceWorker" in navigator)) startLoad();
   else setTimeout(startLoad, 6000);     // first visit: the page reloads under the service worker before this
   window.__azkarStartLoad = startLoad;
   let lastZ = null;
