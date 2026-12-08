@@ -16,6 +16,8 @@ android {
         targetSdk = 36
         versionCode = run
         versionName = "1.0.$run"
+        // the phone (64-bit ARM), and the x86 emulator the checks run on
+        ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
     }
 
     buildTypes {
@@ -47,4 +49,6 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.activity:activity-ktx:1.9.3")
     implementation("androidx.webkit:webkit:1.12.1")
+    // the listener's model run by the phone (Microsoft's ONNX Runtime, the same engine the page runs in WebAssembly)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.32.0")
 }

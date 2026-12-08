@@ -90,19 +90,33 @@ MANIFEST = json.load(open("android/app/src/main/assets/www/model/manifest.json")
 
 
 def model_sums():
-    """SHA-256 of each kept model part, worked out on the phone, against the manifest"""
-    bad, seen = [], []
-    for part in MANIFEST["parts"]:
-        r = adb("shell", "run-as", PKG, "sha256sum", "files/model/" + part["file"]).split()
-        h = r[0] if r else "missing"
-        seen.append(f"{part['file'][-5:]}:{h[:12]}")
-        if h != part["sha256"]:
-            bad.append(part["file"])
-    return bad, seen
+    """SHA-256 of the kept model, worked out on the phone, against the manifest: the phone's own listener keeps the
+    three downloaded parts as the one file they make up"""
+    r = adb("shell", "run-as", PKG, "sha256sum", "files/model/" + MANIFEST["model"]).split()
+    h = r[0] if r else "missing"
+    return ([] if h == MANIFEST["sha256"] else [MANIFEST["model"]]), [f"whole:{h[:12]}"]
 
 
 def model_log():
     return [l[6:18] + l.split("AzkarModel", 1)[1].lstrip(" :") for l in adb("logcat", "-d", "-s", "AzkarModel").splitlines() if "AzkarModel" in l][-12:]
+
+
+def ear_log():
+    return [l[6:18] + l.split("AzkarEar", 1)[1].lstrip(" :") for l in adb("logcat", "-d", "-s", "AzkarEar").splitlines() if "AzkarEar" in l][-6:]
+
+
+def recording(p):
+    """the newest kept recording: seconds of audio, its log, and the summary the page shows"""
+    ls = adb("shell", "run-as", PKG, "ls", "-l", "files/recordings")
+    names = re.findall(r"(azkar-\S+)\.json", ls)
+    js = adb("shell", "run-as", PKG, "cat", f"files/recordings/{sorted(names)[-1]}.json") if names else ""
+    try:
+        lg = json.loads(js)["log"]
+    except Exception:
+        lg = []
+    wav = re.search(r"\s(\d+)\s+\S+\s+\S+\s+" + re.escape(sorted(names)[-1]) + r"\.wav", ls) if names else None
+    secs = (int(wav.group(1)) - 44) / 32000 if wav else 0
+    return secs, lg, p.js("JSON.parse(AzkarNative.recSummary())")
 
 
 def tasbih_n(p):
@@ -144,11 +158,13 @@ def main():
     p.wait("typeof state !== 'undefined' && !!state.date", 60)
     check(p.js("!('serviceWorker' in navigator) && typeof AzkarNative === 'object'"), "the phone's side is there; no service worker")
 
-    # ---- the listener model: fetched once (263 MB), kept in the app's files
+    # ---- the listener model: fetched once (263 MB), kept in the app's files; the phone runs it itself
     e, secs, notes = wait_engine(p, 900)
-    check(e.get("ready"), "listener ready after the first-run model download", f"{secs:.0f}s, notes {notes}, error {e.get('error')}")
+    check(e.get("ready") and e.get("native"), "the phone's own listener ready after the first-run model download",
+          f"{secs:.0f}s, notes {notes}, error {e.get('error')}, {ear_log()}")
     files = adb("shell", "run-as", PKG, "ls", "-l", "files/model")
-    check(files.count(".part") == 3 and ".tmp" not in files, "model kept in the app's own files", files.strip().replace("\n", " | "))
+    check(MANIFEST["model"] + "\n" in files + "\n" and ".part" not in files and ".tmp" not in files,
+          "model kept in the app's own files, as one file", files.strip().replace("\n", " | "))
     bad, seen = model_sums()
     check(not bad, "kept model matches its SHA-256 (worked out on the phone)", f"{seen} {model_log()}")
     if p.js("!!document.getElementById('btnLocOk') && !document.getElementById('btnLocOk').closest('.hidden')"):
@@ -301,19 +317,13 @@ def main():
     time.sleep(1)
     check(p.js("!document.querySelector('.modal.open')"), "Back button closes Settings")
 
-    # ---- a session, counted with the screen off
+    # ---- a session, counted with the screen off, by the phone's own listener (the new way of counting)
     p.js("window.__azTab && __azTab('home')")
     time.sleep(0.5)
     p.js("""(() => {
       localStorage.setItem('az_automic', 'false');
       localStorage.setItem('az_recSessions', 'true');              // keep this session's recording, as the owner can
-      navigator.mediaDevices.getUserMedia = async () => {          // the test recording stands in for the microphone
-        const ac = new AudioContext();
-        const buf = await ac.decodeAudioData(await (await fetch('/test/tahmid10.wav')).arrayBuffer());
-        const src = ac.createBufferSource(); src.buffer = buf;
-        const dst = ac.createMediaStreamDestination(); src.connect(dst); src.start(ac.currentTime + 2);
-        window.__fake = { ac, started: Date.now() }; return dst.stream;
-      };
+      window.__azEarTest = true;                                   // the test recording stands in for the microphone
       document.querySelector('.pcard.prayer .act button').click();
       return true; })()""")
     time.sleep(1.5)
@@ -340,7 +350,7 @@ def main():
     for i in range(30):
         time.sleep(3)
         try:
-            v = p.js("[document.getElementById('rN').textContent, document.visibilityState, window.__fake ? window.__fake.ac.state + ' ' + window.__fake.ac.currentTime.toFixed(1) : '-', document.getElementById('heard').textContent.slice(-20)]")
+            v = p.js("[document.getElementById('rN').textContent, document.visibilityState, document.getElementById('micStatus').textContent, document.getElementById('heard').textContent.slice(-20)]")
         except Exception as ex:
             v = ["?", repr(ex)[:60], "", ""]
         count = v[0]
@@ -348,7 +358,7 @@ def main():
         log("  screen off:", v)
         if count == "10":
             break
-    check(count == "10", "al-ḥamdu lillāh ×10 counted with the screen OFF", f"count {count}")
+    check(count == "10", "al-ḥamdu lillāh ×10 counted with the screen OFF, by the phone's own listener", f"count {count} {ear_log()}")
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
     time.sleep(1)
     adb("shell", "wm", "dismiss-keyguard")
@@ -360,23 +370,61 @@ def main():
     check("ListenService" not in svc, "listening service gone once listening stops")
     # ---- the session's recording: its audio as the listener heard it, and the log of what the app counted
     time.sleep(1)
-    ls = adb("shell", "run-as", PKG, "ls", "-l", "files/recordings")
-    jn = re.search(r"(azkar-\S+\.json)", ls)
-    js = adb("shell", "run-as", PKG, "cat", "files/recordings/" + jn.group(1)) if jn else ""
-    try:
-        lg = json.loads(js)["log"]
-        voice = sum(e.get("step", 0) for e in lg if e["type"] == "voice")
-        kinds = sorted({e["type"] for e in lg})
-    except Exception as ex:
-        voice, kinds = -1, [repr(ex)[:80]]
-    wav = re.search(r"\s(\d+)\s+\S+\s+\S+\s+(azkar-\S+\.wav)", ls)
-    secs = (int(wav.group(1)) - 44) / 32000 if wav else 0
-    summ = p.js("JSON.parse(AzkarNative.recSummary())")
-    check(wav and secs > 15 and voice == 10 and "dhikr" in kinds and "start" in kinds and summ and summ.get("count") == 1,
-          "the session's recording kept: its audio and a log of the 10 counts", f"{secs:.1f} s of audio, voice counts {voice}, {kinds}, {summ}")
+    secs, lg, summ = recording(p)
+    voice = sum(e.get("step", 0) for e in lg if e["type"] == "voice")
+    kinds = sorted({e["type"] for e in lg})
+    first = lg[0] if lg else {}
+    check(secs > 15 and voice == 10 and "dhikr" in kinds and first.get("listener") == "phone" and first.get("counting") == "new" and summ and summ.get("count") == 1,
+          "the session's recording kept: the phone's audio and a log of the 10 counts", f"{secs:.1f} s of audio, voice counts {voice}, {kinds}, {first.get('listener')}/{first.get('counting')}, {summ}")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
     check(p.js("!document.getElementById('home').classList.contains('hidden')"), "Back from a session goes home")
+
+    # ---- the page's own listener, as before (Settings → Listening → Listener): the model read part by part from the
+    # one kept file, run in the page, the previous way of counting
+    p.js("localStorage.setItem('az_listener', JSON.stringify('page')); localStorage.setItem('az_counting', JSON.stringify('old')); location.reload(); true")
+    time.sleep(4)
+    p = Page()
+    p.connect()
+    p.wait("typeof state !== 'undefined' && !!state.date", 60)
+    e, secs, notes = wait_engine(p, 300)
+    check(e.get("ready") and not e.get("native") and not any("Downloading" in n for n in notes),
+          "the page's own listener ready, reading the model from the phone's one file", f"{secs:.1f}s, notes {notes}, error {e.get('error')}, log {model_log()}")
+    p.js("""(() => {
+      navigator.mediaDevices.getUserMedia = async () => {          // the test recording stands in for the microphone
+        const ac = new AudioContext();
+        const buf = await ac.decodeAudioData(await (await fetch('/test/tahmid10.wav')).arrayBuffer());
+        const src = ac.createBufferSource(); src.buffer = buf;
+        const dst = ac.createMediaStreamDestination(); src.connect(dst); src.start(ac.currentTime + 2);
+        window.__fake = { ac, started: Date.now() }; return dst.stream;
+      };
+      document.querySelector('.pcard.prayer .act button').click();
+      return true; })()""")
+    time.sleep(1.5)
+    p.js("document.getElementById('btnList').click()")
+    time.sleep(0.8)
+    p.js("""(() => { const it = [...document.querySelectorAll('#dlist .ditem')].find((d) => d.textContent.includes('Al-ḥamdu lillāh'));
+      if (it) it.click(); return !!it; })()""")
+    time.sleep(1)
+    p.js("for (let i = 0; i < 40; i++) document.getElementById('btnUndo').click(); true")
+    time.sleep(0.5)
+    p.js("document.getElementById('btnMic').click()")
+    p.wait("state.listening === true", 60)
+    count = "0"
+    for i in range(20):
+        time.sleep(2)
+        count = p.js("document.getElementById('rN').textContent")
+        if count == "10":
+            break
+    p.js("document.getElementById('btnMic').click()")
+    time.sleep(2)
+    secs, lg, summ = recording(p)
+    first = lg[0] if lg else {}
+    check(count == "10" and first.get("listener") == "page" and secs > 15, "al-ḥamdu lillāh ×10 counted by the page's own listener, as before",
+          f"count {count}, recording {secs:.1f} s, {first.get('listener')}/{first.get('counting')}")
+    p.js("localStorage.setItem('az_listener', JSON.stringify('phone')); localStorage.setItem('az_counting', JSON.stringify('new')); true")
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
 
     # ---- reminders survive an app update (MY_PACKAGE_REPLACED sets the alarm again)
     adb("install", "-r", "-g", "android/app/build/outputs/apk/debug/app-debug.apk")
@@ -394,8 +442,8 @@ def main():
     p.connect()
     p.wait("typeof state !== 'undefined' && !!state.date", 60)
     e, secs, notes = wait_engine(p, 300)
-    check(e.get("ready") and not any("Downloading" in n for n in notes), "cold start: listener ready from the phone's files, no download",
-          f"{secs:.1f}s, notes {notes}, error {e.get('error')}, log {model_log()}")
+    check(e.get("ready") and e.get("native") and not any("Downloading" in n for n in notes), "cold start: the phone's listener ready from its own files, no download",
+          f"{secs:.1f}s, notes {notes}, error {e.get('error')}, log {model_log()} {ear_log()}")
 
     # ---- the Arabic edition
     p.js("AzkarNative.setEdition('ar')")
@@ -417,12 +465,12 @@ def main():
     p2.js("AzkarNative.setEdition('en')")
     time.sleep(3)
 
-    # ---- a kept part damaged on purpose: noticed as it is read, removed, downloaded again; the listener still starts
-    part = MANIFEST["parts"][1]["file"]
+    # ---- the kept model damaged on purpose: noticed as it is read, removed, downloaded again; the listener still starts
+    whole = MANIFEST["model"]
     adb("shell", "am", "force-stop", PKG)
-    adb("shell", f"run-as {PKG} sh -c \"printf 'damaged-on-purpose' | dd of=files/model/{part} bs=1 seek=4000000 conv=notrunc 2>/dev/null\"")
+    adb("shell", f"run-as {PKG} sh -c \"printf 'damaged-on-purpose' | dd of=files/model/{whole} bs=1 seek=100000000 conv=notrunc 2>/dev/null\"")
     bad, seen = model_sums()
-    check(bad == [part], "test set-up: one kept part damaged on purpose", seen)
+    check(bad == [whole], "test set-up: the kept model damaged on purpose", seen)
     adb("logcat", "-c")
     adb("shell", "am", "start", "-W", "-n", ACT)
     p = Page()

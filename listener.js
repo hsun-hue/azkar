@@ -234,8 +234,114 @@ class Pause {
   }
 }
 
+// ---------------------------------------------------------------- the new way to count: following the letters
+// The model says, every 40 ms, how likely each of its units is being heard; each unit is one letter of the skeleton
+// (or none). Summed per letter, a frame says how likely each letter is right now. A dhikr is a fixed sequence of
+// letters, and a recitation of it is a path through the frames that takes its letters in order. Scored against the
+// best free reading of the same frames (which scores 0), a real recitation stays near 0 and anything else falls far
+// below. A count is the path reaching the last letter with a good score — at once, without waiting for more words.
+// State (j, k): the recitation has reached letter j, and the last k letters were not really heard (left out, or
+// heard as another letter); k may not pass K, so a path cannot run ahead of the voice through letters nobody said.
+const NEG = -1e9;
+const CONF_LETTER = { "ح": "ه", "ه": "ح", "ع": "ء", "ء": "ع", "ق": "ك", "ص": "س", "ض": "د", "ط": "ت", "ظ": "ز", "ذ": "ز", "ث": "س", "غ": "خ", "خ": "ه" };
+// the model's units by letter: class 0 is "nothing new" (the blank, a bare vowel), class i + 1 is LETTERS[i]
+function letterClasses(units, blank) {
+  const sk = units.map((u, i) => { if (i === blank) return ""; const o = []; for (const ch of u) skelPush(o, ch); return o.join(""); });
+  const letters = [...new Set(sk.filter(Boolean))].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)).join("");
+  return { letters, ucls: Int32Array.from(sk.map((x) => (x ? letters.indexOf(x) + 1 : 0))) };
+}
+// one frame of the model's log-probabilities (lp[off .. off + V)) as log-probabilities per letter
+function collapse(lp, off, V, ucls, C) {
+  const q = new Float64Array(C), out = new Float32Array(C);
+  for (let v = 0; v < V; v++) q[ucls[v]] += Math.exp(lp[off + v]);
+  for (let c = 0; c < C; c++) out[c] = Math.log(Math.max(q[c], 1e-12));
+  return out;
+}
+// stretches of a dhikr that may be left out: an opening isti'ādhah or basmalah set off by ۝ (the letters' word span)
+function optionalSpans(z) {
+  const words = (t) => t.split(/\s+/).filter((w) => /[\u0621-\u064A\u0671-\u06D3]/.test(w));
+  const segs = String(z.arabic || "").split("\u06DD"), wmap = z.wmap || [];
+  if (segs.length < 2 || !wmap.length) return [];
+  const total = segs.reduce((a, g) => a + words(g).length, 0);
+  if (z.qwords && z.qwords.length && z.qwords.length !== total) return [];
+  const spans = []; let w0 = 0;
+  for (const g of segs) {
+    const ws = words(g), w1 = w0 + ws.length;
+    if (ws.length && ws.length <= 6 && /^(أَعُوذُ|بِسْمِ)/.test(ws[0])) {
+      let a = wmap.findIndex((w) => w >= w0), b = wmap.findIndex((w) => w >= w1);
+      if (b < 0) b = wmap.length;
+      if (a >= 0 && b > a && b < wmap.length) spans.push([a, b]);
+    }
+    w0 = w1;
+  }
+  return spans;
+}
+class Spotter {
+  constructor(z, tol, letters) {
+    const sk = [...(z.sk || "")], m = (this.m = sk.length);
+    this.id = z.id; this.wmap = z.wmap || new Array(m).fill(0);
+    this.P = Int32Array.from(sk.map((c) => letters.indexOf(c) + 1));          // 0: a letter the model has not (never heard)
+    this.alt = Int32Array.from(sk.map((c) => (CONF_LETTER[c] ? letters.indexOf(CONF_LETTER[c]) + 1 : 0)));
+    this.thr = -2 * tol; this.skip = -3; this.sub = -3.5; this.ins = -2.5; this.bad = -4; this.K = 3; this.wait = 2;
+    // where a recitation may begin: its first letters perhaps swallowed (said again and again, a phrase's opening often
+    // runs into the end of the one before), or after an opening that may be left out
+    const spans = optionalSpans(z);
+    this.starts = new Map();
+    for (const o of [0, ...spans.filter(([a]) => a === 0).map(([, b]) => b)])
+      for (let j = 0; j <= Math.min(3, m - 1); j++) if (o + j < m) this.starts.set(o + j, Math.max(this.starts.get(o + j) ?? NEG, -1.5 * j));
+    this.jumps = spans.filter(([a]) => a > 0);                                // [a, b): from letter a - 1 straight to letter b
+    this.a = Array.from({ length: this.K + 1 }, () => new Float64Array(m).fill(NEG));
+    this.s = Array.from({ length: this.K + 1 }, () => new Int32Array(m));
+    this.best = null; this.doneUntil = -1; this.lastCountT = null; this.lastEnd = -1; this.from = 0;
+  }
+  // one frame (letter log-probabilities, its absolute index); a count is [start frame, end frame, score per letter]
+  step(lq, t) {
+    const { m, K, P, alt } = this;
+    if (!m) return null;
+    let mx = -Infinity; for (let c = 0; c < lq.length; c++) if (lq[c] > mx) mx = lq[c];
+    const e = new Float64Array(m), good = new Uint8Array(m), stay = new Float64Array(m), r0 = lq[0] - mx;
+    for (let j = 0; j < m; j++) {
+      const el = P[j] > 0 ? lq[P[j]] - mx : NEG, ea = alt[j] > 0 ? lq[alt[j]] - mx - 1 : NEG, h = Math.max(el, ea);
+      e[j] = Math.max(h, this.sub); good[j] = h >= this.bad ? 1 : 0; stay[j] = Math.max(r0, el, this.ins);
+    }
+    const a = this.a, s = this.s, na = a.map((row, k) => row.map((v, j) => v + stay[j])), ns = s.map((row) => Int32Array.from(row));
+    const offer = (k, j, v, st) => { if (k <= K && v > na[k][j]) { na[k][j] = v; ns[k][j] = st; } };
+    for (let kf = 0; kf <= K; kf++) {
+      const ak = a[kf], sk = s[kf];
+      for (let j = 1; j < m; j++) {
+        if (ak[j - 1] > NEG / 2) offer(good[j] ? 0 : kf + 1, j, ak[j - 1] + e[j], sk[j - 1]);
+        if (j >= 2 && ak[j - 2] > NEG / 2) offer(kf + 1 + (good[j] ? 0 : 1), j, ak[j - 2] + e[j] + this.skip, sk[j - 2]);
+      }
+      for (const [ja, jb] of this.jumps) if (ak[ja - 1] > NEG / 2) offer(good[jb] ? 0 : kf + 1, jb, ak[ja - 1] + e[jb] - 2, sk[ja - 1]);
+    }
+    for (const [j, pen] of this.starts) offer(good[j] ? 0 : 1, j, pen + e[j], t);
+    for (let k = 0; k <= K; k++) for (let j = 0; j < m; j++) if (ns[k][j] <= this.doneUntil) na[k][j] = NEG;
+    this.a = na; this.s = ns;
+    const sc = na[0][m - 1];
+    if (sc >= this.thr * m && (this.best === null || sc > this.best[0])) this.best = [sc, t, ns[0][m - 1]];
+    if (this.best !== null && t > this.best[1] && (t - this.best[1] >= this.wait || (P[m - 1] > 0 ? lq[P[m - 1]] - mx : NEG) < Math.max(r0, -0.5)))
+      return this.commit();
+    return null;
+  }
+  commit() {
+    const [sc, end, st] = this.best;
+    this.best = null; this.doneUntil = end; this.lastEnd = end; this.lastCountT = now();
+    for (let k = 0; k <= this.K; k++) for (let j = 0; j < this.m; j++) if (this.s[k][j] <= end) this.a[k][j] = NEG;
+    return [st, end, sc / this.m];
+  }
+  // at the end of listening: a recitation that reached its last letter well counts, even without frames after it
+  idleCommit() { return this.best === null ? [] : [this.commit()]; }
+  // the word the recitation has reached (never ahead of what was heard), or -1
+  partialWord() {
+    let bj = -1, bv = NEG;
+    for (let k = 0; k <= this.K; k++) for (let j = 0; j < this.m; j++) if (this.a[k][j] > bv) { bv = this.a[k][j]; bj = j; }
+    if (bj < 0 || bv < -3 - 0.6 * (bj + 1)) return -1;
+    return this.wmap[bj];
+  }
+}
+
 // ---------------------------------------------------------------- the model, streamed (as LiveStream)
-let sess = null, units = null, blank = 0, T = 61, CHUNK = 48, inNames = [], outNames = [], stateInit = null;
+let sess = null, units = null, blank = 0, T = 61, CHUNK = 48, inNames = [], outNames = [], stateInit = null, LC = null;
 const status = { ready: false, loading: false, error: null, note: "" };
 
 function zeroStates() {
@@ -270,6 +376,7 @@ class Stream {
           this.lastNew = now();
         }
         this.prev = u;
+        if (this.frames) this.frames.push({ lq: collapse(d, t * V, V, LC.ucls, LC.letters.length + 1), u, p: Math.exp(best), n: this.sk.length });
       }
     }
     this.skText = this.sk.join("");
@@ -326,47 +433,120 @@ class Ears {
   async flush() { await this.run(() => this.cur.flush()); }
 }
 
+// ---------------------------------------------------------------- the phone's own listener (the Android app): it runs the
+// model itself and sends each 0.48 s as 12 frames of letter log-probabilities with the model's first guess
+class NativeStream {
+  constructor(letters) { this.letters = letters; this.sk = []; this.conf = []; this.raw = ""; this.last = now(); this.prev = null; this.frames = []; this.restarts = 0; }
+  push(o) {
+    const C = o.c, bin = atob(o.f), b = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    const f = new Float32Array(b.buffer), F = o.u.length;
+    for (let t = 0; t < F; t++) {
+      const u = o.u[t];
+      this.frames.push({ lq: f.subarray(t * C, (t + 1) * C), u, p: o.p[t] });
+      if (u !== blank && u !== this.prev && units) {
+        this.raw += units[u];
+        for (const ch of units[u]) if (skelPush(this.sk, ch)) this.conf.push(o.p[t]);
+        this.last = now();
+      }
+      this.prev = u;
+      this.frames[this.frames.length - 1].n = this.sk.length;
+    }
+  }
+  canRestart() { return false; }
+  async restart() { return false; }
+  async flush() {}
+}
+
 // ---------------------------------------------------------------- listening session (as ListenSession)
 let session = null;
 class Session {
-  constructor(tol) { this.stream = new Ears(); this.matcher = null; this.trigger = null; this.tol = tol; this.recent = {}; }
-  setDhikr(z) {
-    if (!z) { this.matcher = this.trigger = null; return; }
-    if (!this.matcher || this.matcher.id !== z.id) {
-      let n = this.stream.sk.length; const old = this.matcher;
-      // The page moves on 0.75 s after a dhikr's last count; said straight through (33, 33, 33), the next one has
-      // already begun by then. What was heard since that last count belongs to the new dhikr.
-      if (old && old.lastCountT !== null && now() - old.lastCountT < 2.5) n = Math.min(n, old.anchor);
-      this.matcher = new Matcher(z, n, this.tol);
-      this.trigger = new Matcher(z, n, 0.35);      // "a full repetition was just heard" (independent of the count setting)
+  // method "old": the first-guess letters against the dhikr (Matcher); "new": the dhikr's letters followed through the
+  // model's probabilities (Spotter). letters: the phone's own listener sends frames (NativeStream), with these letters.
+  constructor(tol, method, letters) {
+    this.tol = tol; this.method = method === "new" ? "new" : "old"; this.recent = {};
+    this.stream = letters ? new NativeStream(letters) : new Ears();
+    this.letters = letters || (LC && LC.letters) || "";
+    this.matcher = null; this.trigger = null;
+    if (this.method === "new") {
+      if (!letters) this.stream.cur.frames = [];          // the page's own listener keeps each frame for the new way
+      this.hist = []; this.h0 = 0; this.nf = 0; this.pending = [];
     }
   }
-  slips(start, end) {
-    const M = this.matcher, heard = this.stream.sk.slice(start, end + 1), conf = this.stream.conf.slice(start, end + 1);
+  setDhikr(z) {
+    if (!z) { this.matcher = this.trigger = null; return; }
+    if (this.matcher && this.matcher.id === z.id) return;
+    if (this.method === "new") {
+      this.take();
+      const old = this.matcher;
+      let from = this.nf;
+      // The page moves on 0.75 s after a dhikr's last count; said straight through (33, 33, 33), the next one has
+      // already begun by then. What was heard since that last count belongs to the new dhikr.
+      if (old && old.lastCountT !== null && now() - old.lastCountT < 2.5) from = Math.max(old.lastEnd + 1, this.h0);
+      this.matcher = new Spotter(z, this.tol, this.letters);
+      this.matcher.chars = [...(z.sk || "")];
+      for (let t = from; t < this.nf; t++) { const h = this.matcher.step(this.hist[t - this.h0].lq, t); if (h) this.pending.push(h); }
+      return;
+    }
+    let n = this.stream.sk.length; const old = this.matcher;
+    // The page moves on 0.75 s after a dhikr's last count; said straight through (33, 33, 33), the next one has
+    // already begun by then. What was heard since that last count belongs to the new dhikr.
+    if (old && old.lastCountT !== null && now() - old.lastCountT < 2.5) n = Math.min(n, old.anchor);
+    this.matcher = new Matcher(z, n, this.tol);
+    this.trigger = new Matcher(z, n, 0.35);      // "a full repetition was just heard" (independent of the count setting)
+  }
+  // the new way: the frames the stream has made since last time, kept a minute back (each with the first-guess
+  // letters heard up to it, for the slips)
+  take() {
+    const src = this.stream instanceof NativeStream ? this.stream : this.stream.cur, got = src.frames || [];
+    if (!got.length) return [];
+    src.frames = [];
+    const out = [];
+    for (const f of got) { if (f.n === undefined) f.n = this.stream.sk.length; this.hist.push(f); out.push([f, this.nf++]); }
+    if (this.hist.length > 1500) { const d = this.hist.length - 1500; this.hist.splice(0, d); this.h0 += d; }
+    return out;
+  }
+  slips(start, end, P, wmap) {
+    const heard = this.stream.sk.slice(start, end + 1), conf = this.stream.conf.slice(start, end + 1);
     const found = new Map();
-    for (const [tag, a0, a1, b0, b1] of opcodes(M.P, heard)) {
+    for (const [tag, a0, a1, b0, b1] of opcodes(P, heard)) {
       if (tag !== "replace" || a1 - a0 !== b1 - b0) continue;
       for (let k = 0; k < a1 - a0; k++) {
-        const key = M.P[a0 + k] + "|" + heard[b0 + k];
-        if (CONFUSABLE[key] && conf[b0 + k] >= 0.5) found.set(`${M.wmap[a0 + k]}|${key}`, [M.wmap[a0 + k], M.P[a0 + k], heard[b0 + k]]);
+        const key = P[a0 + k] + "|" + heard[b0 + k];
+        if (CONFUSABLE[key] && conf[b0 + k] >= 0.5) found.set(`${wmap[a0 + k]}|${key}`, [wmap[a0 + k], P[a0 + k], heard[b0 + k]]);
       }
     }
     return [...found.values()];
+  }
+  remember(id, sl) {
+    const rec = (this.recent[id] = this.recent[id] || []);
+    rec.push(sl);
+    if (rec.length > 5) rec.splice(0, rec.length - 5);
   }
   match(idle) {
     const M = this.matcher, Tr = this.trigger, text = this.stream.sk;
     const hits = M.step(text);
     Tr.step(text);
     if (idle && now() - this.stream.last > 0.9) { hits.push(...M.idleCommit(text)); Tr.idleCommit(text); }
-    for (const [s, e] of hits) {
-      const rec = (this.recent[M.id] = this.recent[M.id] || []);
-      rec.push(this.slips(s, e));
-      if (rec.length > 5) rec.splice(0, rec.length - 5);
+    for (const [s, e] of hits) this.remember(M.id, this.slips(s, e, M.P, M.wmap));
+    return hits.length;
+  }
+  // the new way: every new frame through the dhikr's letters; at the end (final), a recitation that has reached its
+  // last letter counts
+  matchNew(final) {
+    const M = this.matcher, hits = this.pending.splice(0);
+    for (const [f, t] of this.take()) { const h = M.step(f.lq, t); if (h) hits.push(h); }
+    if (final) hits.push(...M.idleCommit());
+    for (const [st, end] of hits) {
+      const fs = this.hist[st - this.h0 - 1], fe = this.hist[end - this.h0];
+      const a = fs ? fs.n : 0, b = fe ? fe.n - 1 : this.stream.sk.length - 1;
+      this.remember(M.id, b >= a ? this.slips(a, b, M.chars, M.wmap) : []);
     }
     return hits.length;
   }
-  async process(z, idle) {
-    if (!this.matcher) return [0, []];
+  async process(z, idle, final) {
+    if (!this.matcher) { if (this.method === "new") this.take(); return [0, []]; }
+    if (this.method === "new") return [this.matchNew(final), this.hints(this.matcher.id, z)];
     let gained = this.match(idle);
     if (this.stream.canRestart() && this.trigger.best !== null) { if (await this.stream.restart()) gained += this.match(idle); }
     return [gained, this.hints(this.matcher.id, z)];
@@ -381,6 +561,13 @@ class Session {
       wi, word: words[wi] || "", expected: exp, heard, what: CONFUSABLE[exp + "|" + heard], times: n, of: rec.length,
     }));
   }
+}
+
+// the model's description alone (its units), for the phone's own listener: the page needs no model of its own then
+async function manifestOnly(base) {
+  if (units) return;
+  const man = await (await fetch(base + "manifest.json", { cache: "no-cache" })).json();
+  T = man.T; CHUNK = man.chunk; blank = man.blank; units = man.units; stateInit = man.states; LC = letterClasses(units, blank);
 }
 
 // ---------------------------------------------------------------- loading the model (downloaded once, then offline)
@@ -426,7 +613,7 @@ async function load(base) {
     ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)) : 1;
     ort.env.wasm.simd = true;
     sess = await ort.InferenceSession.create(buf, { executionProviders: ["wasm"], graphOptimizationLevel: "all" });
-    T = man.T; CHUNK = man.chunk; blank = man.blank; units = man.units; stateInit = man.states;
+    T = man.T; CHUNK = man.chunk; blank = man.blank; units = man.units; stateInit = man.states; LC = letterClasses(units, blank);
     outNames = sess.outputNames; inNames = sess.inputNames;
     const warm = new Stream(); await warm.feed(new Float32Array(SR / 2));
     Object.assign(status, { ready: true, loading: false, note: "", threads: ort.env.wasm.numThreads });
@@ -445,35 +632,41 @@ self.onmessage = (ev) => {
       if (op === "load") { load(arg.base); out = { ...status }; }
       else if (op === "status") out = { ...status };
       else if (op === "start") {
-        if (!sess) out = { ok: false, ...status };
-        else { session = new Session(Math.min(0.45, Math.max(0.15, Number(arg.tolerance) || 0.3))); out = { ok: true }; }
-      } else if (op === "audio") {
-        if (!session) out = { ok: false, error: "not listening" };
+        const tol = Math.min(0.45, Math.max(0.15, Number(arg.tolerance) || 0.3));
+        if (arg.native) {                  // the phone's own listener: no model here, only what it is made of
+          await manifestOnly(arg.base);
+          session = new Session(tol, arg.method, String(arg.letters || LC.letters)); out = { ok: true, method: session.method };
+        } else if (!sess) out = { ok: false, ...status };
+        else { session = new Session(tol, arg.method); out = { ok: true, method: session.method }; }
+      } else if (op === "audio" || op === "frames") {
+        if (!session || (op === "frames") !== (session.stream instanceof NativeStream)) out = { ok: false, error: "not listening" };
         else {
           const z = arg.z;
-          if (arg.pcm && arg.pcm.length) await session.stream.feed(arg.pcm);
+          if (op === "audio" && arg.pcm && arg.pcm.length) await session.stream.feed(arg.pcm);
+          if (op === "frames" && arg.o && arg.o.f) session.stream.push(arg.o);
           session.setDhikr(z && z.sk ? z : null);
-          const [gained, hints] = session.matcher ? await session.process(z, true) : [0, []];
+          const [gained, hints] = await session.process(z, true);
           out = { ok: true, gained, hints, heard: [...session.stream.raw].slice(-60).join(""),
                   pos: session.matcher ? session.matcher.partialWord() : -1, voice: !!(z && z.sk) };
         }
       } else if (op === "stop") {
         const s = session; session = null;
         let gained = 0, hints = [];
-        if (s) { await s.stream.flush(); if (s.matcher && arg.z) { s.stream.last = 0; [gained, hints] = await s.process(arg.z, true); } }
-        out = { ok: true, gained, hints };
+        if (s) { await s.stream.flush(); if (s.matcher && arg.z) { s.stream.last = 0; [gained, hints] = await s.process(arg.z, true, true); } }
+        out = { ok: true, gained, hints, heard: s ? [...s.stream.raw].slice(-60).join("") : "" };
       } else if (op === "testsession") {   // a whole recording through the session, on the recording's own clock
-        const S = new Session(arg.tol); let gained = 0; const pos = [];
+        const S = new Session(arg.tol || 0.3, arg.method); let gained = 0; const pos = [], at = [];
         CLOCK = 1000;
         try {
           for (let i = 0; i < arg.pcm.length; i += 4000) {
             CLOCK += 0.25;
             await S.stream.feed(arg.pcm.subarray(i, i + 4000)); S.setDhikr(arg.z);
-            gained += (await S.process(arg.z, true))[0]; pos.push(S.matcher.partialWord());
+            const g = (await S.process(arg.z, true))[0]; gained += g; if (g) at.push(+((i + 4000) / 16000).toFixed(2));
+            pos.push(S.matcher.partialWord());
           }
-          await S.stream.flush(); S.stream.last = 0; gained += (await S.process(arg.z, true))[0];
+          await S.stream.flush(); S.stream.last = 0; gained += (await S.process(arg.z, true, true))[0];
         } finally { CLOCK = null; }
-        out = { gained, restarts: S.stream.restarts, sk: S.stream.sk.join(""), pos };
+        out = { gained, at, restarts: S.stream.restarts, sk: S.stream.sk.join(""), pos, method: S.method };
       } else if (op === "test") {          // feeds a whole recording in 250 ms pieces (self-test)
         const st = new Stream(); const x = arg.pcm, t0 = performance.now();
         for (let i = 0; i < x.length; i += 4000) await st.feed(x.subarray(i, i + 4000));

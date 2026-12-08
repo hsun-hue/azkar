@@ -78,6 +78,11 @@ class MainActivity : ComponentActivity() {
         pendingMic?.let { if (ok) it.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else it.deny() }
         pendingMic = null
     }
+    // the phone's own listener: the microphone asked for, then the page told (it starts listening again if allowed)
+    private val earMicPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        js("window.__azEarMic && __azEarMic($ok)")
+    }
+    private val earSink: (String) -> Unit = { s -> js("window.__azEar && __azEar($s)") }
     private val geoPerm = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         pendingGeo?.invoke(pendingGeoOrigin, res.values.any { it }, false)
         pendingGeo = null
@@ -200,6 +205,7 @@ class MainActivity : ComponentActivity() {
             // the page's process was ended (memory): open the page again rather than close the app
             Log.w(TAG, "page process gone (crashed: ${detail.didCrash()}); reopening")
             if (listening) setListening(false, "", "", "")
+            Ear.stop()
             keepScreenOn(false)
             root.removeView(view)
             view.destroy()
@@ -307,6 +313,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         compass.stop()
+        if (Ear.sink === earSink) {
+            Ear.stop()
+            Ear.sink = null
+        }
         if (listening) ListenService.stop(this)
         root.removeView(web)
         web.destroy()
@@ -327,6 +337,16 @@ class MainActivity : ComponentActivity() {
 
     fun startUrl(go: String?, tab: String? = null): String =
         "https://$HOST/" + (if (edition() == "ar") "ar/" else "") + (if (go != null) "#go=$go" else if (tab != null) "#tab=$tab" else "")
+
+    /** the phone's own listener (Ear): "started", "mic" (asking for the microphone; the page is told), or why not */
+    fun earStart(test: Boolean): String {
+        Ear.sink = earSink
+        if (!test && !has(Manifest.permission.RECORD_AUDIO)) {
+            runOnUiThread { earMicPerm.launch(Manifest.permission.RECORD_AUDIO) }
+            return "mic"
+        }
+        return Ear.start(this, test)
+    }
 
     fun setListening(on: Boolean, title: String, text: String, stop: String) {
         if (!on && !listening) return

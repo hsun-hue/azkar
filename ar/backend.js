@@ -118,7 +118,8 @@
   const call = (op, arg, transfer) => new Promise((res) => { const id = ++seq; waiting.set(id, res); worker.postMessage({ id, op, arg }, transfer || []); });
   // Load the model once the page is cross-origin isolated (the service worker's headers), so it can use several cores.
   const startLoad = () => { if (!startLoad.done) { startLoad.done = true; call("load", { base: new URL("../model/", location.href).href }); } };
-  if (window.crossOriginIsolated || !("serviceWorker" in navigator)) startLoad();
+  // (the Android app's own listener, when it runs the model itself, needs none of this: window.__azEarOn)
+  if (!window.__azEarOn && (window.crossOriginIsolated || !("serviceWorker" in navigator))) startLoad();
   else setTimeout(startLoad, 6000);     // first visit: the page reloads under the service worker before this
   window.__azkarStartLoad = startLoad;
   let lastZ = null;
@@ -128,10 +129,11 @@
   async function api(path, query, method, body) {
     const D = await DATA;
     const byId = () => { const s = load(D), m = {}; for (const z of D.azkar.concat(s.custom_azkar)) m[z.id] = z; return m; };
-    if (path === "/api/engine") return json(await call("status"));
+    const engine = async () => (window.__azEarOn && window.__azEarStatus ? window.__azEarStatus() : await call("status"));
+    if (path === "/api/engine") return json(await engine());
     if (path === "/api/state") {
       const s = load(D);
-      return json({ date: s.date, azkar: D.azkar.concat(s.custom_azkar).map(pub), settings: s.settings, engine: await call("status"),
+      return json({ date: s.date, azkar: D.azkar.concat(s.custom_azkar).map(pub), settings: s.settings, engine: await engine(),
         progress: s.progress, done_at: s.done_at, started: s.started,
         history: Object.keys(s.history).sort().slice(-6).map((d) => ({ date: d, ...s.history[d] })) });
     }
@@ -142,10 +144,17 @@
       const pcm = body instanceof ArrayBuffer ? new Float32Array(body.slice(0, body.byteLength - (body.byteLength % 4))) : new Float32Array(0);
       return json(await call("audio", { pcm, z }, [pcm.buffer]));
     }
+    if (path === "/api/listen/frames") {             // what the Android app's own listener heard (its frames)
+      const z = byId()[query.get("id") || ""] || null;
+      lastZ = z;
+      let o = {};
+      try { o = typeof body === "string" ? JSON.parse(body) : {}; } catch (_) {}
+      return json(await call("frames", { o, z }));
+    }
     let b = {};
     try { b = typeof body === "string" && body ? JSON.parse(body) : {}; } catch (_) { return json({ error: "Invalid JSON" }, 400); }
     if (path === "/api/progress") { progress(D, b); return json({ ok: true }); }
-    if (path === "/api/listen/start") return json(await call("start", { tolerance: b.tolerance }));
+    if (path === "/api/listen/start") return json(await call("start", { tolerance: b.tolerance, method: b.method, native: !!b.native, letters: b.letters, base: new URL("../model/", location.href).href }));
     if (path === "/api/listen/stop") { const z = lastZ; lastZ = null; return json(await call("stop", { z })); }
     if (path === "/api/settings") {
       const s = load(D);

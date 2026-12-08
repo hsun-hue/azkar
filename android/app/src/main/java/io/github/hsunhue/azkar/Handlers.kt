@@ -53,16 +53,20 @@ class WwwHandler(private val ctx: Context) : WebViewAssetLoader.PathHandler {
 }
 
 /**
- * The listener model (263 MB, too big for the APK): fetched once from the app's site the first time the page asks
- * for it, kept in the app's own files as it streams through (checked against its SHA-256), then served from there.
+ * The listener model (263 MB, too big for the APK): fetched once from the app's site the first time it is needed,
+ * kept in the app's own files as it streams through (checked against its SHA-256), then served from there. The
+ * phone's own listener (Ear) keeps the three parts as the one file they make up; a part is then served as its
+ * stretch of that file.
  */
 class ModelHandler(private val ctx: Context, private val www: WwwHandler) : WebViewAssetLoader.PathHandler {
-    private val parts: Map<String, Pair<Long, String>> by lazy { manifest(ctx) }
+    private val man: ModelManifest by lazy { ModelManifest.load(ctx) }
 
     override fun handle(path: String): WebResourceResponse {
-        val part = parts[path] ?: return www.handle("model/$path")
+        val part = man.parts.firstOrNull { it.file == path } ?: return www.handle("model/$path")
         val f = File(dir(ctx), path)
-        if (f.length() == part.first) return ok(CheckedFile(f, part.second), "disk")
+        if (f.length() == part.size) return ok(CheckedFile(f, part.sha256), "disk")
+        val whole = File(dir(ctx), man.model)
+        if (whole.length() == man.total) return ok(CheckedRange(whole, part.offset, part.size, part.sha256), "disk")
         for (base in SOURCES) {
             try {
                 val c = URL(base + path).openConnection() as HttpURLConnection
@@ -72,7 +76,7 @@ class ModelHandler(private val ctx: Context, private val www: WwwHandler) : WebV
                     c.disconnect()
                     continue
                 }
-                return ok(TeeStream(c, f, part.first, part.second), "network")
+                return ok(TeeStream(c, f, part.size, part.sha256), "network")
             } catch (e: IOException) {
                 Log.w(TAG, "model from $base: $e")
             }
@@ -93,16 +97,8 @@ class ModelHandler(private val ctx: Context, private val www: WwwHandler) : WebV
 
         fun dir(ctx: Context) = File(ctx.filesDir, "model").apply { mkdirs() }
 
-        private fun manifest(ctx: Context): Map<String, Pair<Long, String>> {
-            val txt = ctx.assets.open("www/model/manifest.json").bufferedReader().use { it.readText() }
-            val arr = JSONObject(txt).getJSONArray("parts")
-            return (0 until arr.length()).associate { i ->
-                val o = arr.getJSONObject(i)
-                o.getString("file") to (o.getLong("size") to o.getString("sha256"))
-            }
-        }
-
         private var tidied = false
+        @Volatile private var wholeChecked = false
 
         /**
          * Drop what an older model, or an interrupted download, left behind. Runs once per process, before the
@@ -112,10 +108,11 @@ class ModelHandler(private val ctx: Context, private val www: WwwHandler) : WebV
             if (tidied) return
             tidied = true
             try {
-                val keep = manifest(ctx)
+                val man = ModelManifest.load(ctx)
+                val keep = man.parts.associate { it.file to it.size } + (man.model to man.total)
                 dir(ctx).listFiles()?.forEach { f ->
                     val want = keep[f.name]
-                    if (want == null || f.length() != want.first) {
+                    if (want == null || f.length() != want) {
                         Log.i(TAG, "tidy: removing ${f.name} (${f.length()} bytes)")
                         f.delete()
                     }
@@ -126,6 +123,112 @@ class ModelHandler(private val ctx: Context, private val www: WwwHandler) : WebV
         }
 
         fun hex(b: ByteArray) = b.joinToString("") { "%02x".format(it) }
+
+        /**
+         * The model as one file, for the phone's own listener: the parts downloaded first if any is missing (as the
+         * page would, so each is checked as it arrives), then joined, each part and the whole checked on the way,
+         * and the parts removed. A whole file already there is checked once per run of the app.
+         */
+        fun whole(ctx: Context, note: (String) -> Unit): File {
+            val man = ModelManifest.load(ctx)
+            val d = dir(ctx)
+            val whole = File(d, man.model)
+            if (whole.length() == man.total) {
+                if (wholeChecked) return whole
+                if (sha256(whole) == man.sha256) {
+                    wholeChecked = true
+                    return whole
+                }
+                Log.w(TAG, "${whole.name} on the phone does not match its SHA-256; removed, to be downloaded again")
+                whole.delete()
+            }
+            val missing = man.parts.filter { File(d, it.file).length() != it.size }
+            if (missing.isNotEmpty()) {
+                val handler = ModelHandler(ctx, WwwHandler(ctx))
+                val need = missing.sumOf { it.size }
+                var got = 0L
+                val buf = ByteArray(1 shl 16)
+                for (p in missing) {
+                    val r = handler.handle(p.file)
+                    if (r.statusCode != 200) throw IOException("the listener couldn't be downloaded (no connection?)")
+                    r.data.use { s ->
+                        while (true) {
+                            val n = s.read(buf)
+                            if (n < 0) break
+                            got += n
+                            note("${(got * 100 / need).coerceIn(0, 99)}")
+                        }
+                    }
+                    if (File(d, p.file).length() != p.size) throw IOException("the listener's download was cut short — try again")
+                }
+            }
+            val tmp = File(d, "${man.model}.${System.nanoTime()}.tmp")
+            val all = MessageDigest.getInstance("SHA-256")
+            try {
+                FileOutputStream(tmp).use { out ->
+                    val buf = ByteArray(1 shl 16)
+                    for (p in man.parts) {
+                        val md = MessageDigest.getInstance("SHA-256")
+                        FileInputStream(File(d, p.file)).use { s ->
+                            while (true) {
+                                val n = s.read(buf)
+                                if (n < 0) break
+                                md.update(buf, 0, n); all.update(buf, 0, n); out.write(buf, 0, n)
+                            }
+                        }
+                        if (hex(md.digest()) != p.sha256) {
+                            File(d, p.file).delete()
+                            throw IOException("${p.file} on the phone was damaged; it will download again")
+                        }
+                    }
+                    out.fd.sync()
+                }
+                if (hex(all.digest()) != man.sha256 || !tmp.renameTo(whole)) throw IOException("the listener's file couldn't be made")
+            } finally {
+                tmp.delete()
+            }
+            wholeChecked = true
+            for (p in man.parts) File(d, p.file).delete()
+            Log.i(TAG, "kept the model as one file (${whole.length()} bytes, SHA-256 checked); parts removed")
+            return whole
+        }
+
+        private fun sha256(f: File): String {
+            val md = MessageDigest.getInstance("SHA-256")
+            val buf = ByteArray(1 shl 16)
+            FileInputStream(f).use { s ->
+                while (true) {
+                    val n = s.read(buf)
+                    if (n < 0) break
+                    md.update(buf, 0, n)
+                }
+            }
+            return hex(md.digest())
+        }
+    }
+}
+
+/** the model's manifest (assets/www/model/manifest.json): the whole file and its parts, each with its SHA-256 */
+class ModelManifest(val json: JSONObject) {
+    class Part(val file: String, val size: Long, val sha256: String, val offset: Long)
+
+    val model: String = json.getString("model")
+    val sha256: String = json.getString("sha256")
+    val parts: List<Part>
+    val total: Long
+
+    init {
+        val arr = json.getJSONArray("parts")
+        var off = 0L
+        parts = (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            Part(o.getString("file"), o.getLong("size"), o.getString("sha256"), off).also { off += it.size }
+        }
+        total = off
+    }
+
+    companion object {
+        fun load(ctx: Context) = ModelManifest(JSONObject(ctx.assets.open("www/model/manifest.json").bufferedReader().use { it.readText() }))
     }
 }
 
@@ -244,6 +347,45 @@ private class CheckedFile(private val f: File, private val sha256: String) : Inp
             }
         }
         return r
+    }
+
+    override fun close() = src.close()
+}
+
+/** a part served from the one file the parts were joined into: its stretch of it, checked again on the way */
+private class CheckedRange(private val f: File, offset: Long, private val size: Long, private val sha256: String) : InputStream() {
+    private val src = FileInputStream(f).apply { channel.position(offset) }
+    private val md = MessageDigest.getInstance("SHA-256")
+    private var n = 0L
+    private var judged = false
+
+    override fun read(): Int {
+        val b = ByteArray(1)
+        val r = read(b, 0, 1)
+        return if (r < 0) -1 else (b[0].toInt() and 0xff)
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        if (n >= size) {
+            judge()
+            return -1
+        }
+        val r = src.read(b, off, minOf(len.toLong(), size - n).toInt())
+        if (r > 0) {
+            md.update(b, off, r)
+            n += r
+        } else if (r < 0) judge()
+        return r
+    }
+
+    private fun judge() {
+        if (judged) return
+        judged = true
+        if (n != size || ModelHandler.hex(md.digest()) != sha256) {
+            Log.w(TAG, "${f.name} on the phone does not match its SHA-256; removed, to be downloaded again")
+            f.delete()
+            throw IOException("${f.name}: the kept copy is damaged")
+        }
     }
 
     override fun close() = src.close()

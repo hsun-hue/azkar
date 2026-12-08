@@ -43,6 +43,14 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun compass(on: Boolean, lat: Double, lng: Double) = ui { if (on) a.compass.start(lat, lng) else a.compass.stop() }
     @JavascriptInterface fun openChannelSettings(id: String) = ui { a.openChannelSettings(id) }
 
+    // the phone's own listener (Ear): the model run by the phone, the page told what it hears (window.__azEar)
+    @JavascriptInterface fun earStatus(): String = Ear.status()
+    @JavascriptInterface fun earPrepare() = Ear.prepare(a)
+    @JavascriptInterface fun earStart(test: Boolean): String = a.earStart(test)
+    @JavascriptInterface fun earStop() = Ear.stop()
+    @JavascriptInterface fun earRelease() = Ear.release()
+    @JavascriptInterface fun earTest(): Boolean = BuildConfig.DEBUG
+
     // recordings of listening sessions (Settings → Listening), for measuring the listener on the owner's own recitation
     @JavascriptInterface fun recBegin(name: String): Boolean = Recordings.begin(a, name)
     @JavascriptInterface fun recAudio(b64: String) = Recordings.append(b64)

@@ -4,7 +4,22 @@
 (() => {
   const N = window.AzkarNative;
   if (!N) return;
-  try { N.listening(false, "", "", ""); N.keepScreenOn(false); N.compass(false, 0, 0); } catch (_) {}     // a fresh page: nothing listens yet
+  try { N.listening(false, "", "", ""); N.keepScreenOn(false); N.compass(false, 0, 0); N.earStop(); } catch (_) {}     // a fresh page: nothing listens yet
+
+  // the phone's own listener (the model run by the phone, the microphone as Android gives it to speech recognisers),
+  // unless the owner chose the page's own (Settings → Listening). It loads now, while the page opens.
+  const AR = location.pathname.startsWith("/ar/");
+  const pick = (k, d) => { try { const v = localStorage.getItem("az_" + k); return v === null ? d : JSON.parse(v); } catch (_) { return d; } };
+  window.__azEarOn = typeof N.earStatus === "function" && pick("listener", "phone") !== "page";
+  window.__azEarStatus = () => {
+    let s;
+    try { s = JSON.parse(N.earStatus()); } catch (_) { s = { ready: false, error: "unavailable" }; }
+    s.note = s.code === "download" ? (AR ? `تنزيل المستمع (مرة واحدة فقط) — ${s.pct}٪` : `Downloading the listener (one time) — ${s.pct}%`)
+      : s.code === "start" ? (AR ? "جارٍ تشغيل المستمع…" : "Starting the listener…") : "";
+    return s;
+  };
+  if (window.__azEarOn) try { N.earPrepare(); } catch (_) { window.__azEarOn = false; }
+  else try { N.earRelease(); } catch (_) {}
   try { delete Navigator.prototype.serviceWorker; } catch (_) {}
 
   // vibration

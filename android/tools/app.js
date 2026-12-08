@@ -28,6 +28,9 @@
       none: (d, dir) => `لا توجد بوصلة في هذا الهاتف. اتجهي ${d}° مع عقارب الساعة من الشمال (${dir}).`, reading: "جارٍ قراءة البوصلة…",
       hint: "أبعدي الهاتف عن المعادن والمغناطيس وسمّاعات الأذن.", myLoc: "موقعي",
       dirs: ["الشمال", "الشمال الشرقي", "الشرق", "الجنوب الشرقي", "الجنوب", "الجنوب الغربي", "الغرب", "الشمال الغربي"], card: ["ش", "ق", "ج", "غ"] },
+    ear: { opts: [["phone-new", "على الهاتف · يتتبّع الكلمات (جديد)"], ["phone-old", "على الهاتف · يعدّ كما كان"], ["page-old", "داخل الصفحة · كما كان"]],
+      note: "يسري من المرة القادمة التي يبدأ فيها الاستماع.", starting: "جارٍ البدء…", label: "مستمع الهاتف", micDenied: "لم يُسمح بالميكروفون",
+      failed: "لم يبدأ المستمع", text: "يستمع ويعدّ. يمكن إطفاء الشاشة.", stop: "إيقاف", cant: "لا يستطيع المستمع متابعة هذا الذكر — اضغطي للعدّ" },
     rec: { title: "حفظ تسجيلات جلسات الاستماع", note: "للمساعدة على تحسين الاستماع: صوت كل جلسة كما سمعه التطبيق، وما عدّه. تبقى على هذا الهاتف حتى تحفظيها أو تحذفيها.",
       none: "لا تسجيلات بعد.", some: (n, m, mb) => `${n} ${n === 1 ? "تسجيل" : "تسجيلات"} · ${m} د · ${mb} م.ب`, save: "حفظها…", del: "حذفها",
       sure: "حذف كل التسجيلات؟", saved: (n) => `حُفظ ${n} ${n === 1 ? "تسجيل" : "تسجيلات"}`, failed: "تعذّر الحفظ", on: "يُسجَّل" },
@@ -53,6 +56,9 @@
       none: (d, dir) => `This phone has no compass. Face ${d}° clockwise from north (${dir}).`, reading: "Reading the compass…",
       hint: "Keep the phone away from metal, magnets and earbuds.", myLoc: "My location",
       dirs: ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"], card: ["N", "E", "S", "W"] },
+    ear: { opts: [["phone-new", "On the phone · follows the words (new)"], ["phone-old", "On the phone · counts as before"], ["page-old", "In the page · as before"]],
+      note: "Takes effect the next time listening starts.", starting: "Starting…", label: "Phone listener", micDenied: "Microphone permission denied",
+      failed: "Listener didn't start", text: "Listening and counting. The screen can go off.", stop: "Stop", cant: "The listener can't follow this one — tap to count" },
     rec: { title: "Keep recordings of my listening sessions", note: "To help improve the listener: each session's audio as the app heard it, and what it counted. They stay on this phone until you save or delete them.",
       none: "No recordings yet.", some: (n, m, mb) => `${n} recording${n === 1 ? "" : "s"} · ${m} min · ${mb} MB`, save: "Save them…", del: "Delete them",
       sure: "Delete all the recordings?", saved: (n) => `Saved ${n} recording${n === 1 ? "" : "s"}`, failed: "Couldn't save them", on: "recording" },
@@ -281,7 +287,7 @@
     rec = { name, samples: 0, buf: [], n: 0, flushes: 0, log: [] };
     const S = state.settings || {};
     recLog("start", { edition: AR ? "ar" : "en", period: state.period, engine: S.engine, tolerance: S.tolerance, app: (() => { try { return N.version(); } catch (_) { return ""; } })(),
-      started: d.toISOString() });
+      listener: local && local.native ? "phone" : "page", counting: local && local.native ? local.method : "old", started: d.toISOString() });
     recDhikr();
   }
   function recDhikr() {
@@ -362,6 +368,122 @@
       box.append(lab, note, line); grid.after(box);
       new MutationObserver(() => { if ($id("settingsModal").classList.contains("open")) { cb.checked = recOn(); recRow(); } })
         .observe($id("settingsModal"), { attributes: true, attributeFilter: ["class"] });
+    }
+  }
+
+  // ---------------------------------------------------------------- the phone's own listener (Ear): the phone runs the
+  // model on the microphone as Android gives it to speech recognisers, and sends what it hears every 0.48 s (12 frames
+  // of letter probabilities); the page's listener counts them, the new way (following the words) or as before.
+  const earMode = () => `${pref("listener", "phone") === "page" ? "page" : "phone"}-${pref("counting", "new") === "old" ? "old" : "new"}`;
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  const startPage = window.startLocal, stopPage = window.stopLocal;
+  async function startEar() {
+    const st0 = window.__azEarStatus();
+    const toPage = async () => {                       // the phone's listener can't run here: the page's own, as before
+      window.__azEarOn = false; window.__azkarStartLoad && window.__azkarStartLoad();
+      try { state.engine = await (await fetch("/api/engine")).json(); } catch (_) {}
+      return startPage();
+    };
+    if (st0.error) return toPage();
+    setMicUi(false, L.ear.starting);
+    const me = { native: true, started: false, pending: [], inflight: false, level: 0, timer: null, queue: [], busy: false, final: null,
+      method: earMode().endsWith("old") ? "old" : "new" };
+    local = me;
+    for (let i = 0; i < 1800; i++) {                  // it loads when the app opens (the first time, it downloads)
+      const st = window.__azEarStatus(); state.engine = st; renderEngineDot();
+      if (st.ready || st.error) break;
+      $("micStatus").textContent = st.note || L.ear.starting;
+      await sleep(1000);
+      if (local !== me) return;
+    }
+    const st = window.__azEarStatus();
+    if (!st.ready) { local = null; return toPage(); }
+    const r = await (await fetch("/api/listen/start", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tolerance: Number(state.settings.tolerance) || 0.3, method: me.method, native: true, letters: st.letters }) })).json();
+    if (local !== me) return;
+    if (!r.ok) { local = null; setMicUi(false, L.ear.failed); return; }
+    me.started = true;
+    recBegin();                                       // the recording, if kept, starts with the microphone
+    try { N.listening(true, PERIOD_NAME[state.period] || document.title, L.ear.text, L.ear.stop); } catch (_) {}
+    let res = N.earStart(window.__azEarTest === true);
+    if (res === "mic") res = await new Promise((ok) => { window.__azEarMic = (g) => ok(g ? N.earStart(false) : "denied"); });
+    if (res !== "started") {
+      local = null; recEnd();
+      try { await fetch("/api/listen/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); } catch (_) {}
+      setMicUi(false, res === "denied" ? L.ear.micDenied : L.ear.failed);
+      return;
+    }
+    me.ear = true;
+    setMicUi(true, L.ear.label);
+    const z = active(); if (z && !z.voice) $("micStatus").textContent = L.ear.cant;
+  }
+  async function pump(me) {
+    if (me.busy) return;
+    me.busy = true;
+    try {
+      while (me.queue.length && local === me) {
+        const o = me.queue.shift(), z = active();
+        $("lvl").style.width = Math.min(100, Math.round(me.level * 160)) + "%";
+        try {
+          const res = await (await fetch(`/api/listen/frames?id=${encodeURIComponent(z ? z.id : "")}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(o) })).json();
+          onHeard(res, z);
+        } catch (_) {}
+      }
+    } finally { me.busy = false; }
+  }
+  window.__azEar = (o) => {
+    const me = local;
+    if (!me || !me.native) return;
+    if (o.final) { if (me.final) me.final(); return; }
+    me.level = Math.max(o.lvl || 0, me.level * 0.85);
+    if (rec) rec.samples = o.n;                       // the recording and its log on the microphone's clock
+    me.queue.push(o);
+    pump(me);
+  };
+  async function stopEar() {
+    const me = local;
+    if (me.ear) {
+      const done = new Promise((ok) => { me.final = ok; setTimeout(ok, 4000); });
+      try { N.earStop(); } catch (_) {}
+      await done;                                     // what was said to the very end has come in
+    }
+    for (let i = 0; i < 100 && (me.busy || me.queue.length); i++) { pump(me); await sleep(30); }
+    local = null;
+    const z = active();
+    try { onHeard(await (await fetch("/api/listen/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json(), z); } catch (_) {}
+    recEnd();
+    setMicUi(false, "");
+  }
+  window.startLocal = function () { return window.__azEarOn ? startEar() : startPage.apply(this, arguments); };
+  window.stopLocal = function () { return local && local.native ? stopEar() : stopPage.apply(this, arguments); };
+
+  // Settings → Listening → Listener: the phone's own or the page's, and how it counts (saved with the other settings)
+  {
+    const sel = $id("sEngine"), lab = sel && sel.closest("label");
+    if (lab && typeof N.earStatus === "function") {
+      const ear = mk("select"); ear.id = "sEar";
+      for (const [v, t] of L.ear.opts) ear.append(new Option(t, v));
+      sel.style.display = "none"; sel.after(ear);
+      const note = mk("span", "faint", L.ear.note); note.style.cssText = "font-size:.72rem;display:block;margin-top:.2rem";
+      ear.after(note);
+      // the microphone choice is the page's own (the phone's listener uses the phone's microphone)
+      const micLab = $id("sMic") && $id("sMic").closest("label");
+      const sync = () => { if (micLab) micLab.style.display = ear.value.startsWith("phone") ? "none" : ""; };
+      ear.onchange = sync;
+      new MutationObserver(() => { if ($id("settingsModal").classList.contains("open")) { const m = earMode(); ear.value = [...ear.options].some((o) => o.value === m) ? m : "phone-new"; sync(); } })
+        .observe($id("settingsModal"), { attributes: true, attributeFilter: ["class"] });
+      $id("btnSaveSettings").addEventListener("click", async () => {
+        const [li, co] = ear.value.split("-");
+        const was = pref("listener", "phone");
+        setPref("listener", li); setPref("counting", co);
+        if (li !== was) {
+          window.__azEarOn = li === "phone";
+          if (li === "phone") { try { N.earPrepare(); } catch (_) { window.__azEarOn = false; } }
+          else { try { N.earRelease(); } catch (_) {} window.__azkarStartLoad && window.__azkarStartLoad(); }
+          try { state.engine = await (await fetch("/api/engine")).json(); } catch (_) {}
+          renderEngineDot(); pollEngine();
+        }
+      }, true);
     }
   }
 

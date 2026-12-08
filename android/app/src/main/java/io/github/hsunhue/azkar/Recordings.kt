@@ -57,6 +57,21 @@ object Recordings {
         }
     }
 
+    /** samples straight from the phone's own listener (Ear), when a recording is open */
+    @Synchronized
+    fun appendPcm(pcm: ShortArray) {
+        val raf = wav ?: return
+        try {
+            val b = java.nio.ByteBuffer.allocate(pcm.size * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+            b.asShortBuffer().put(pcm)
+            raf.seek(44 + bytes)
+            raf.write(b.array())
+            bytes += pcm.size * 2
+        } catch (e: Exception) {
+            Log.w(TAG, "append: $e")
+        }
+    }
+
     /** the log so far, and the WAV's sizes as they stand: a session cut short (the app swiped away) still reads */
     @Synchronized
     fun checkpoint(ctx: Context, log: String) {
