@@ -63,6 +63,7 @@ class ModelHandler(private val ctx: Context, private val www: WwwHandler) : WebV
 
     override fun handle(path: String): WebResourceResponse {
         val part = man.parts.firstOrNull { it.file == path } ?: return www.handle("model/$path")
+        Log.i(TAG, "asked for $path (${Thread.currentThread().name})")
         val f = File(dir(ctx), path)
         if (f.length() == part.size) return ok(CheckedFile(f, part.sha256), "disk")
         val whole = File(dir(ctx), man.model)
@@ -76,7 +77,7 @@ class ModelHandler(private val ctx: Context, private val www: WwwHandler) : WebV
                     c.disconnect()
                     continue
                 }
-                return ok(TeeStream(c, f, part.size, part.sha256), "network")
+                return ok(TeeStream(c, f, part.size, part.sha256, whole, man.total), "network")
             } catch (e: IOException) {
                 Log.w(TAG, "model from $base: $e")
             }
@@ -189,6 +190,7 @@ class ModelHandler(private val ctx: Context, private val www: WwwHandler) : WebV
             }
             wholeChecked = true
             for (p in man.parts) File(d, p.file).delete()
+            d.listFiles { f -> f.name.endsWith(".tmp") && !f.name.startsWith(man.model + ".") }?.forEach { it.delete() }
             Log.i(TAG, "kept the model as one file (${whole.length()} bytes, SHA-256 checked); parts removed")
             return whole
         }
@@ -241,6 +243,8 @@ private class TeeStream(
     private val dest: File,
     private val size: Long,
     private val sha256: String,
+    private val whole: File,
+    private val wholeSize: Long,
 ) : InputStream() {
     private val src = conn.inputStream
     private val tmp = File(dest.parentFile, "${dest.name}.${System.nanoTime()}.tmp")
@@ -290,10 +294,12 @@ private class TeeStream(
             Log.w(TAG, "writing ${dest.name}: $e")
             good = false
         }
-        if (good && tmp.renameTo(dest)) {
+        if (good && whole.length() == wholeSize) {
+            // the parts were joined into one file meanwhile (the phone's own listener): this one is not needed
+            Log.i(TAG, "not keeping ${dest.name}: the model is kept as one file")
+            tmp.delete()
+        } else if (good && tmp.renameTo(dest)) {
             Log.i(TAG, "kept ${dest.name} ($n bytes, SHA-256 checked)")
-            // what earlier, abandoned downloads of this part left behind
-            dest.parentFile?.listFiles { f -> f.name.startsWith(dest.name + ".") && f.name.endsWith(".tmp") }?.forEach { it.delete() }
         } else {
             Log.w(TAG, "not keeping ${dest.name}: $n of $size bytes, SHA-256 ${if (hex == sha256) "ok" else "different"}")
             tmp.delete()

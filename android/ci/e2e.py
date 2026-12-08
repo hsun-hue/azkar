@@ -98,7 +98,7 @@ def model_sums():
 
 
 def model_log():
-    return [l[6:18] + l.split("AzkarModel", 1)[1].lstrip(" :") for l in adb("logcat", "-d", "-s", "AzkarModel").splitlines() if "AzkarModel" in l][-12:]
+    return [l[6:18] + l.split("AzkarModel", 1)[1].lstrip(" :") for l in adb("logcat", "-d", "-s", "AzkarModel").splitlines() if "AzkarModel" in l][-16:]
 
 
 def ear_log():
@@ -164,11 +164,12 @@ def main():
           f"{secs:.0f}s, notes {notes}, error {e.get('error')}, {ear_log()}")
     files = adb("shell", "run-as", PKG, "ls", "-l", "files/model")
     check(MANIFEST["model"] + "\n" in files + "\n" and ".part" not in files and ".tmp" not in files,
-          "model kept in the app's own files, as one file", files.strip().replace("\n", " | "))
+          "model kept in the app's own files, as one file", files.strip().replace("\n", " | ") + f" {model_log()}")
     bad, seen = model_sums()
     check(not bad, "kept model matches its SHA-256 (worked out on the phone)", f"{seen} {model_log()}")
     pkg = adb("shell", "dumpsys", "package", PKG)
-    tele = [l.strip() for l in adb("logcat", "-d").splitlines() if "ORTTelemetry" in l or "TelemetryInitializer" in l or "HttpClient" in l]
+    # (ONNX Runtime's own code still looks for its telemetry client, and finds none: "telemetry is unavailable")
+    tele = [l.strip() for l in adb("logcat", "-d").splitlines() if "ORTTelemetry" in l or "TelemetryInitializer" in l or ("HttpClient" in l and "unavailable" not in l)]
     check("telemetry" not in pkg.lower() and not tele, "ONNX Runtime's usage telemetry is not in the app and never starts",
           (tele[:2] or [l.strip() for l in pkg.splitlines() if "elemetry" in l][:2]))
     if p.js("!!document.getElementById('btnLocOk') && !document.getElementById('btnLocOk').closest('.hidden')"):
