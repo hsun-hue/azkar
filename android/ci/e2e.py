@@ -368,7 +368,7 @@ def main():
     p.js("AzkarNative.follow(false); true")
     try: adb("emu", "geo", "fix", "-84.3733", "33.9304")                     # back home
     except Exception as e: log("geo fix:", repr(e)[:100])
-    p.js(f"fetch('/api/settings', {{method: 'POST', headers: {{'Content-Type': 'application/json'}}, body: JSON.stringify(Object.assign({orig}, {{located: true}}))}}).then(r => r.json()).then(r => {{ state.settings = r.settings; azkarRemind.sync(true); }}); true")
+    p.js(f"fetch('/api/settings', {{method: 'POST', headers: {{'Content-Type': 'application/json'}}, body: JSON.stringify(Object.assign({orig}, {{located: true}}))}}).then(r => r.json()).then(r => {{ state.settings = r.settings; azkarRemind.settingsSaved ? azkarRemind.settingsSaved() : azkarRemind.sync(true); }}); true")
     time.sleep(2)
     check(p.js("state.settings.place") == json.loads(orig)["place"], "following off; the place set back as it was", p.js("state.settings.place"))
 

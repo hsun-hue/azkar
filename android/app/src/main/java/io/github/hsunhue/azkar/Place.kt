@@ -122,6 +122,13 @@ object Place {
         changed?.invoke()
     }
 
+    /** following stopped: the kept place is the page's own again */
+    @Synchronized
+    fun settle(ctx: Context) {
+        val cur = get(ctx) ?: return
+        if (cur.optBoolean("auto")) prefs(ctx).edit().putString(KEY, cur.put("auto", false).toString()).apply()
+    }
+
     /** the page, while it is open, is told the place changed (it takes it at once) */
     @Volatile var changed: (() -> Unit)? = null
 
@@ -167,7 +174,10 @@ object Follow {
 
     fun set(ctx: Context, on: Boolean) {
         prefs(ctx).edit().putBoolean("follow", on).apply()
-        if (on) register(ctx) else unregister(ctx)
+        if (on) register(ctx) else {
+            unregister(ctx)
+            Place.settle(ctx)                               // the place stays where it is, no longer the phone's to move
+        }
     }
 
     private fun has(ctx: Context, p: String) = ContextCompat.checkSelfPermission(ctx, p) == PackageManager.PERMISSION_GRANTED

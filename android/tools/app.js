@@ -780,9 +780,9 @@
   let adopting = false;
   async function adoptNative() {
     if (adopting || !state.settings) return false;
-    let p = null;
-    try { const s = N.placeGet(); p = s ? JSON.parse(s) : null; } catch (_) {}
-    if (!p || !p.auto) return false;
+    let p = null, on = false;
+    try { const s = N.placeGet(); p = s ? JSON.parse(s) : null; on = JSON.parse(N.followStatus()).on; } catch (_) {}
+    if (!p || !p.auto || !on) return false;
     const fix = { lat: Number(p.lat), lng: Number(p.lng), fajr_angle: Number(p.fajr_angle), isha_angle: Number(p.isha_angle), asr_factor: Number(p.asr_factor) };
     if (samePlace(fix, placeOf(state.settings))) return false;
     adopting = true;

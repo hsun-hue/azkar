@@ -77,7 +77,8 @@ class ModelHandler(private val ctx: Context, private val www: WwwHandler) : WebV
                     c.disconnect()
                     continue
                 }
-                return ok(TeeStream(c, f, part.size, part.sha256, whole, man.total), "network")
+                // a part is not kept once the parts are joined into one file (the 8-bit model is a file of its own)
+                return ok(TeeStream(c, f, part.size, part.sha256, if (part === man.int8) null else whole, man.total), "network")
             } catch (e: IOException) {
                 Log.w(TAG, "model from $base: $e")
             }
@@ -292,7 +293,7 @@ private class TeeStream(
     private val dest: File,
     private val size: Long,
     private val sha256: String,
-    private val whole: File,
+    private val whole: File?,
     private val wholeSize: Long,
 ) : InputStream() {
     private val src = conn.inputStream
@@ -343,7 +344,7 @@ private class TeeStream(
             Log.w(TAG, "writing ${dest.name}: $e")
             good = false
         }
-        if (good && whole.length() == wholeSize) {
+        if (good && whole != null && whole.length() == wholeSize) {
             // the parts were joined into one file meanwhile (the phone's own listener): this one is not needed
             Log.i(TAG, "not keeping ${dest.name}: the model is kept as one file")
             tmp.delete()
