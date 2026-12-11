@@ -1,0 +1,315 @@
+{
+ "results": [
+  {
+   "ok": true,
+   "check": "the app opens its page in the WebView",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "check": "the phone's side is there; no service worker",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "check": "the phone's own listener ready after the first-run download of its 8-bit model (73 MB)",
+   "detail": "9s, notes ['Starting the listener…', 'Downloading the listener (one time)', 'Starting the listener…'], error None, int8, ['17:09:59.889ready in 11074 ms, int8, 1 threads, letters ءابتثجحخدذرزسشصضطظعغفقكلمنهويۥۦ']"
+  },
+  {
+   "ok": true,
+   "check": "the 8-bit model kept in the app's own files (no full model needed); the page never asked for it",
+   "detail": "total 71008 | -rw------- 1 u0_a192 u0_a192 72705392 2026-12-11 17:09 zipformer_p_arabic_v3.1.int8.onnx ['17:09:49.263asked for zipformer_p_arabic_v3.1.int8.onnx (AzkarEarLoad)', '17:09:52.282downloading zipformer_p_arabic_v3.1.int8.onnx to zipformer_p_arabic_v3.1.int8.onnx.59416107276.tmp', '17:09:57.304kept zipformer_p_arabic_v3.1.int8.onnx (72705392 bytes, SHA-256 checked)']"
+  },
+  {
+   "ok": true,
+   "check": "kept model matches its SHA-256 (worked out on the phone)",
+   "detail": "['int8:31755836528d'] ['17:09:49.263asked for zipformer_p_arabic_v3.1.int8.onnx (AzkarEarLoad)', '17:09:52.282downloading zipformer_p_arabic_v3.1.int8.onnx to zipformer_p_arabic_v3.1.int8.onnx.59416107276.tmp', '17:09:57.304kept zipformer_p_arabic_v3.1.int8.onnx (72705392 bytes, SHA-256 checked)']"
+  },
+  {
+   "ok": true,
+   "check": "ONNX Runtime's usage telemetry is not in the app and never starts",
+   "detail": "[]"
+  },
+  {
+   "ok": true,
+   "check": "app shell: app bar (Hijri date, next prayer) and bottom bar",
+   "detail": "['3 Rajab 1448 AH', 'ʿIshāʾ 5:50 PMin 41 min']"
+  },
+  {
+   "ok": true,
+   "check": "Prayer screen: Hijri date, sun path, next prayer with a live countdown, the times with Zawāl",
+   "detail": "['3 Rajab 1448 AH', 'ʿIshāʾ', '0:40:32', 7, True]"
+  },
+  {
+   "ok": true,
+   "check": "Zawāl, and the times without voluntary prayer (after sunrise, Zawāl, before sunset)",
+   "detail": "['11:39 – 11:49 AM', '7:09 – 7:24 AM', '11:39 – 11:49 AM', '4:13 – 4:28 PM']"
+  },
+  {
+   "ok": true,
+   "check": "a place guessed from the time zone is named, with Use my location",
+   "detail": "Prayer times are for New York, guessed from your phone's time zone.\n\nUse my location\nKeep New York"
+  },
+  {
+   "ok": true,
+   "check": "Use my location: the phone's own location (Sandy Springs) sets the prayer times' place",
+   "detail": "['Atlanta', 33.9304, -84.3733]"
+  },
+  {
+   "ok": true,
+   "check": "Back from the Prayer screen goes home",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "check": "Qibla: 52° from true north at Sandy Springs, the dial turned by the phone's compass",
+   "detail": "['52°', 354.2, 'Turn right 58°', 'Keep the phone away from metal, magnets and earbuds.']"
+  },
+  {
+   "ok": true,
+   "check": "Back from the Qibla screen goes home",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "check": "Tasbīḥ: a tap counts",
+   "detail": "0 -> 1"
+  },
+  {
+   "ok": true,
+   "check": "Back closes the Tasbīḥ counter opened over the Prayer tab (which stays)",
+   "detail": "[True, True]"
+  },
+  {
+   "ok": true,
+   "check": "the Back swipe (a touch from the edge that Android takes back) closes the Tasbīḥ counter without counting",
+   "detail": "[True, True], count 1 -> 1"
+  },
+  {
+   "ok": true,
+   "check": "widget data handed to the phone",
+   "detail": "100772 bytes of prefs"
+  },
+  {
+   "ok": true,
+   "check": "widgets draw on the phone (prayer times, today's adhkār)",
+   "detail": "OK Prayer times · 4×3: 2 Rajab 1448 AH | Fri, Dec 11 | Atlanta | Maghrib | 5:28 PM | 18:23 | Fajr | 6:18 | Sunrise | 7:32 | Jumuʿah | 12:30 | ʿAṣr | 3:10 | Maghrib | 5:28 | ʿIshāʾ | 6:43 | Middle of the night | 11:54 PM | Last third | 2:02 AM | After prayer | 0/5 | Morning | 0/26 | Evening | 0/26 | Before sleep | 0/16 ¶ OK Prayer times · 4×2: 2 Rajab 1448 AH | Fri, Dec 11 | Maghrib | 5:28 PM | 18:24 | Fajr | 6:18 | Sunrise | 7:32 | Jumuʿah | 12:30 | ʿAṣr | 3:10 | Maghrib | 5:28 | ʿIshāʾ | 6:43 ¶ OK Prayer times · 2×1: Maghrib 5:28 PM | 18:23 | 2 Rajab 1448 AH ¶ OK Today's adhkār · 4×1: After p"
+  },
+  {
+   "ok": true,
+   "check": "the prayer widget at four by three: the place, the night's middle and last third, and today's adhkār",
+   "detail": "OK Prayer times · 4×3: 2 Rajab 1448 AH | Fri, Dec 11 | Atlanta | Maghrib | 5:28 PM | 18:23 | Fajr | 6:18 | Sunrise | 7:32 | Jumuʿah | 12:30 | ʿAṣr | 3:10 | Maghrib | 5:28 | ʿIshāʾ | 6:43 | Middle of the night | 11:54 PM | Last third | 2:02 AM | After prayer | 0/5 | Morning | 0/26 | Evening | 0/26 | Before sleep | 0/16"
+  },
+  {
+   "ok": true,
+   "check": "nothing in the widgets cut off, even at the smallest each layout is shown; the night's and the adhkār's names whole",
+   "detail": "SIZES large 123.0 dp, four by three 235.0 dp, text scale 1.0 | [] | ['SHORTENED Prayer times · 4×3: w_n2', 'SHORTENED Prayer times · 4×3, the smallest it is shown: w_n2']"
+  },
+  {
+   "ok": true,
+   "check": "widget after Maghrib shows the next Hijri day",
+   "detail": "['2 Rajab 1448 AH', '3 Rajab 1448 AH'] | OK Prayer times · 4×2: 3 Rajab 1448 AH | Fri, Dec 11 | ʿIshāʾ | 6:43 PM | 1:04:06 | Fajr | 6:18 | Sunrise | 7:32 | Jumuʿah | 12:30 | ʿAṣr | 3:10 | Maghrib | 5:28 | ʿIshāʾ | 6:43"
+  },
+  {
+   "ok": true,
+   "check": "notification permission seen by the page",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "check": "a notification set for each prayer's time (the next 30 days)",
+   "detail": "147 prayer-time items"
+  },
+  {
+   "ok": true,
+   "check": "a prayer-time notification arrives, on its own channel (its sound can be an adhān)",
+   "detail": "NotificationRecord(0x0fc97b6c: pkg=io.github.hsunhue.azkar.debug user=UserHandle{0} id=1 tag=azkar-adhan_dhuhr importance=4 key=0|io.github.hsunhue.azkar.debug|1|azkar-adhan_dhuhr|10192: Notification("
+  },
+  {
+   "ok": true,
+   "check": "next reminder set in Android's alarm clock",
+   "detail": "RTC_WAKEUP #17: Alarm{d845b8c type 0 origWhen 1797028135690 whenElapsed 1202828 io.github.hsunhue.azkar.debug} | operation=PendingIntent{f87d2d5: PendingIntentRecord{4cfdaea io.github.hsunhue.azkar.debug broadcastIntent}} | u0a192:io.github.hsunhue.azkar.debug +9ms running, 1 wakeups:"
+  },
+  {
+   "ok": true,
+   "check": "Settings shows the next reminder",
+   "detail": "On — next: Maghrib, 5:38 PM. The phone sets these reminders itself; nothing leaves it."
+  },
+  {
+   "ok": true,
+   "check": "test reminder arrives as a notification (through the alarm)",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "check": "Back button closes Settings",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "check": "following the location: moved to Jeddah, the phone sets the place (with Umm al-Qura), the widget's times and the prayer notifications itself",
+   "detail": "{\"on\":true,\"perm\":\"always\",\"place\":{\"place\":\"Atlanta\",\"lat\":33.9304,\"lng\":-84.37 | {'place': 'Jeddah', 'lat': 21.4858, 'lng': 39.1925, 'fajr_angle': 18.5, 'isha_angle': -90, 'asr_factor': 1, 't': 1797027066870, 'auto': True} | widget Jeddah ['9:29 PM', '10:50 PM', '4:16 AM', '7:20 AM', '9:41 AM', '11:11 AM'] | first adhān adhan_fajr 9:29 PM · Jeddah"
+  },
+  {
+   "ok": true,
+   "check": "the page takes the place the phone moved to",
+   "detail": "['Jeddah', 21.4858, -90]"
+  },
+  {
+   "ok": true,
+   "check": "Settings → Prayer times: Follow my location, on, with where the times are for",
+   "detail": "[True, 'On — the times follow you, even with the app closed. Now: Jeddah (1 min ago).']"
+  },
+  {
+   "ok": true,
+   "check": "following off; the place set back as it was",
+   "detail": "Atlanta"
+  },
+  {
+   "ok": true,
+   "check": "session open on al-ḥamdu lillāh",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "check": "listening started",
+   "detail": "Phone listener"
+  },
+  {
+   "ok": true,
+   "check": "listening service in the foreground (microphone)",
+   "detail": "isForeground=true foregroundId=7 types=00000080 foregroundNoti=Notification(channel=listening shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0xffd9b56a category=service groupKey=silent actions=1 vis=PRIVATE)"
+  },
+  {
+   "ok": true,
+   "check": "screen off",
+   "detail": "mWakefulness=Asleep"
+  },
+  {
+   "ok": true,
+   "check": "wake lock held while listening",
+   "detail": "PARTIAL_WAKE_LOCK              'azkar:listening' ACQ=-3s32ms (uid=10192 pid=4756)"
+  },
+  {
+   "ok": true,
+   "check": "al-ḥamdu lillāh ×10 counted with the screen OFF, by the phone's own listener",
+   "detail": "count 10 ['17:09:59.889ready in 11074 ms, int8, 1 threads, letters ءابتثجحخدذرزسشصضطظعغفقكلمنهويۥۦ']"
+  },
+  {
+   "ok": true,
+   "check": "listening service gone once listening stops",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "check": "the session's recording kept: the phone's audio and a log of the 10 counts",
+   "detail": "27.3 s of audio, voice counts 10, ['dhikr', 'end', 'heard', 'perf', 'pos', 'start', 'voice'], phone/new, {'count': 1, 'bytes': 879024, 'minutes': 0.45466666666666666}, model per 0.48 s: {'t': 27.28, 'type': 'perf', 'chunks': 56, 'ms': 42.1, 'threads': 1, 'model': 'int8'}"
+  },
+  {
+   "ok": true,
+   "check": "Back from a session goes home",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "check": "the page's own listener ready (its full model downloaded for it)",
+   "detail": "32.8s, notes ['Loading the listener…', 'Downloading the listener (one time)'], error None, log ['17:09:49.263asked for zipformer_p_arabic_v3.1.int8.onnx (AzkarEarLoad)', '17:09:52.282downloading zipformer_p_arabic_v3.1.int8.onnx to zipformer_p_arabic_v3.1.int8.onnx.59416107276.tmp', '17:09:57.304kept zipformer_p_arabic_v3.1.int8.onnx (72705392 bytes, SHA-256 checked)', '17:11:52.616asked for zipformer_p_arabic_v3.1.onnx.part0 (ThreadPoolForeg)', '17:11:57.004downloading zipformer_p_arabic_v3.1.onnx.part0 to zipformer_p_arabic_v3.1.onnx.part0.184138153608.tmp', '17:12:04.614kept zipformer_p_ara"
+  },
+  {
+   "ok": true,
+   "check": "al-ḥamdu lillāh ×10 counted by the page's own listener, as before",
+   "detail": "count 10, recording 25.0 s, page/old"
+  },
+  {
+   "ok": true,
+   "check": "reminder alarm set again after an update",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "check": "kept model still matches before the cold start",
+   "detail": "['int8:31755836528d']"
+  },
+  {
+   "ok": true,
+   "check": "cold start: the phone's listener ready from its own files (8-bit), no download",
+   "detail": "1.0s, notes ['Starting the listener…'], error None, int8, log [] ['17:13:09.044ready in 2085 ms, int8, 1 threads, letters ءابتثجحخدذرزسشصضطظعغفقكلمنهويۥۦ']"
+  },
+  {
+   "ok": true,
+   "check": "Arabic edition opens",
+   "detail": ""
+  },
+  {
+   "ok": true,
+   "check": "Arabic listener ready",
+   "detail": "0.0s, notes [], error None, log []"
+  },
+  {
+   "ok": true,
+   "check": "Arabic side uses the place set on the English side",
+   "detail": "['33.930', '33.930', 'أتلانتا']"
+  },
+  {
+   "ok": true,
+   "check": "test set-up: the kept 8-bit model damaged on purpose",
+   "detail": "['int8:355295221dbb']"
+  },
+  {
+   "ok": true,
+   "check": "a damaged kept model is noticed and removed, the listener still starts, and the model comes down again",
+   "detail": "3.0s, fp32, notes ['Starting the listener…'], error None, sums ['int8:31755836528d'], log ['17:13:20.130zipformer_p_arabic_v3.1.int8.onnx on the phone does not match its SHA-256; removed, to be downloaded again', '17:13:21.786kept the model as one file (262977606 bytes, SHA-256 checked); parts removed', '17:13:21.807asked for zipformer_p_arabic_v3.1.int8.onnx (AzkarEarSmall)', '17:13:26.734downloading zipformer_p_arabic_v3.1.int8.onnx to zipformer_p_arabic_v3.1.int8.onnx.273830126778.tmp', '17:13:29.432kept zipformer_p_arabic_v3.1.int8.onnx (72705392 bytes, SHA-256 checked)'] ['17:13:23.282rea"
+  }
+ ],
+ "screen_off_timeline": [
+  {
+   "t": 98.4,
+   "count": "1",
+   "visibility": "visible",
+   "audio": "Phone listener",
+   "heard": "َااهِءَلحَمدُلِللَاا"
+  },
+  {
+   "t": 101.4,
+   "count": "3",
+   "visibility": "visible",
+   "audio": "Phone listener",
+   "heard": "حَمدُلِللَااهِءَلحَم"
+  },
+  {
+   "t": 104.4,
+   "count": "4",
+   "visibility": "visible",
+   "audio": "Phone listener",
+   "heard": "َااهِءَلحَمدُلِللَاا"
+  },
+  {
+   "t": 107.4,
+   "count": "6",
+   "visibility": "visible",
+   "audio": "Phone listener",
+   "heard": "ُلِللَااهِءَلحَمدُلِ"
+  },
+  {
+   "t": 110.4,
+   "count": "8",
+   "visibility": "visible",
+   "audio": "Phone listener",
+   "heard": "ِءَلحَمدُلِللَااهِءَ"
+  },
+  {
+   "t": 113.4,
+   "count": "9",
+   "visibility": "visible",
+   "audio": "Phone listener",
+   "heard": "ُلِللَااهِءَلحَمدُلِ"
+  },
+  {
+   "t": 116.4,
+   "count": "10",
+   "visibility": "visible",
+   "audio": "Phone listener",
+   "heard": "اهِءَلحَمدُلِللَااهِ"
+  }
+ ]
+}
