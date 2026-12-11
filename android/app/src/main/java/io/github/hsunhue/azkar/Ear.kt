@@ -51,6 +51,7 @@ object Ear {
     @Volatile private var note = ""                   // "start", "download" (with pct), or ""
     @Volatile private var pct = 0
     @Volatile private var threads = 0
+    @Volatile private var modelName = ""
     private var env: OrtEnvironment? = null
     private var model: OrtSession? = null
     private lateinit var letters: Letters
@@ -62,7 +63,7 @@ object Ear {
     /** as the page's engine status */
     fun status(): String = JSONObject()
         .put("ready", ready).put("loading", loading).put("error", error ?: JSONObject.NULL).put("code", note).put("pct", pct)
-        .put("native", true).put("threads", threads)
+        .put("native", true).put("threads", threads).put("model", modelName)
         .put("letters", if (ready) letters.letters else "").toString()
 
     /** loads the model (downloading it first if it isn't on the phone yet), once */
@@ -90,10 +91,29 @@ object Ear {
 
     private fun load(ctx: Context) {
         val t0 = SystemClock.elapsedRealtime()
-        val file = ModelHandler.whole(ctx) { p ->
+        val progress: (String) -> Unit = { p ->
             pct = p.toIntOrNull() ?: 0
             note = "download"
         }
+        // the small (8-bit) model: a quarter of the memory to read for each chunk, so quicker and lighter on the
+        // battery. If the full one is already here (downloaded for the page's listener before), it serves now and
+        // the small one comes in the background, for the next time the app starts.
+        val hasSmall = ModelManifest.load(ctx).int8 != null
+        val file = when {
+            hasSmall && ModelHandler.haveSmall(ctx) -> ModelHandler.small(ctx, progress)
+            hasSmall && !ModelHandler.haveFull(ctx) -> ModelHandler.small(ctx, progress)
+            else -> ModelHandler.whole(ctx, progress).also {
+                if (hasSmall) thread(name = "AzkarEarSmall") {
+                    try {
+                        ModelHandler.small(ctx) {}
+                        Log.i(TAG, "small model kept, for the next start")
+                    } catch (e: Exception) {
+                        Log.w(TAG, "small model: $e")
+                    }
+                }
+            }
+        }
+        modelName = if (hasSmall && file.name == ModelManifest.load(ctx).int8?.file) "int8" else "fp32"
         note = "start"
         val man = ModelManifest.load(ctx).json
         T = man.getInt("T")
@@ -121,7 +141,7 @@ object Ear {
         model = s
         // a first chunk, so the first real one is quick
         Run().use { r -> r.chunk(FloatArray(T * Fbank.NB) { Fbank.LOG_EPS }) }
-        Log.i(TAG, "ready in ${SystemClock.elapsedRealtime() - t0} ms, $threads threads, letters ${letters.letters}")
+        Log.i(TAG, "ready in ${SystemClock.elapsedRealtime() - t0} ms, $modelName, $threads threads, letters ${letters.letters}")
     }
 
     /** a stream through the model: its states carried from one chunk to the next */

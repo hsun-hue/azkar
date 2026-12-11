@@ -506,7 +506,7 @@
     local = null;
     const z = active();
     try { onHeard(await (await fetch("/api/listen/stop", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" })).json(), z); } catch (_) {}
-    if (me.chunks) recLog("perf", { chunks: me.chunks, ms: +(me.ms / me.chunks).toFixed(1), threads: window.__azEarStatus().threads });
+    if (me.chunks) { const st = window.__azEarStatus(); recLog("perf", { chunks: me.chunks, ms: +(me.ms / me.chunks).toFixed(1), threads: st.threads, model: st.model }); }
     recEnd();
     setMicUi(false, "");
   }

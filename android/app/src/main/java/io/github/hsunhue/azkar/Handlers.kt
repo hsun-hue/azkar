@@ -62,12 +62,12 @@ class ModelHandler(private val ctx: Context, private val www: WwwHandler) : WebV
     private val man: ModelManifest by lazy { ModelManifest.load(ctx) }
 
     override fun handle(path: String): WebResourceResponse {
-        val part = man.parts.firstOrNull { it.file == path } ?: return www.handle("model/$path")
+        val part = man.parts.firstOrNull { it.file == path } ?: man.int8?.takeIf { it.file == path } ?: return www.handle("model/$path")
         Log.i(TAG, "asked for $path (${Thread.currentThread().name})")
         val f = File(dir(ctx), path)
         if (f.length() == part.size) return ok(CheckedFile(f, part.sha256), "disk")
         val whole = File(dir(ctx), man.model)
-        if (whole.length() == man.total) return ok(CheckedRange(whole, part.offset, part.size, part.sha256), "disk")
+        if (part !== man.int8 && whole.length() == man.total) return ok(CheckedRange(whole, part.offset, part.size, part.sha256), "disk")
         for (base in SOURCES) {
             try {
                 val c = URL(base + path).openConnection() as HttpURLConnection
@@ -110,7 +110,8 @@ class ModelHandler(private val ctx: Context, private val www: WwwHandler) : WebV
             tidied = true
             try {
                 val man = ModelManifest.load(ctx)
-                val keep = man.parts.associate { it.file to it.size } + (man.model to man.total)
+                val keep = man.parts.associate { it.file to it.size } + (man.model to man.total) +
+                    (man.int8?.let { mapOf(it.file to it.size) } ?: emptyMap())
                 dir(ctx).listFiles()?.forEach { f ->
                     val want = keep[f.name]
                     if (want == null || f.length() != want) {
@@ -195,6 +196,52 @@ class ModelHandler(private val ctx: Context, private val www: WwwHandler) : WebV
             return whole
         }
 
+        @Volatile private var smallChecked = false
+
+        /** the full model is on the phone already (as one file, or its three parts) */
+        fun haveFull(ctx: Context): Boolean {
+            val man = ModelManifest.load(ctx)
+            val d = dir(ctx)
+            return File(d, man.model).length() == man.total || man.parts.all { File(d, it.file).length() == it.size }
+        }
+
+        /** the small (8-bit) model is on the phone and intact (checked once per run of the app); a damaged copy goes */
+        fun haveSmall(ctx: Context): Boolean {
+            val p = ModelManifest.load(ctx).int8 ?: return false
+            val f = File(dir(ctx), p.file)
+            if (f.length() != p.size) return false
+            if (smallChecked) return true
+            if (sha256(f) == p.sha256) {
+                smallChecked = true
+                return true
+            }
+            Log.w(TAG, "${f.name} on the phone does not match its SHA-256; removed, to be downloaded again")
+            f.delete()
+            return false
+        }
+
+        /** the small (8-bit) model for the phone's own listener: downloaded if it isn't here (checked as it arrives) */
+        fun small(ctx: Context, note: (String) -> Unit): File {
+            val p = ModelManifest.load(ctx).int8 ?: throw IOException("no small model in the manifest")
+            val f = File(dir(ctx), p.file)
+            if (haveSmall(ctx)) return f
+            val r = ModelHandler(ctx, WwwHandler(ctx)).handle(p.file)
+            if (r.statusCode != 200) throw IOException("the listener couldn't be downloaded (no connection?)")
+            var got = 0L
+            val buf = ByteArray(1 shl 16)
+            r.data.use { s ->
+                while (true) {
+                    val n = s.read(buf)
+                    if (n < 0) break
+                    got += n
+                    note("${(got * 100 / p.size).coerceIn(0, 99)}")
+                }
+            }
+            if (f.length() != p.size) throw IOException("the listener's download was cut short — try again")
+            smallChecked = true                                  // checked against its SHA-256 as it arrived
+            return f
+        }
+
         private fun sha256(f: File): String {
             val md = MessageDigest.getInstance("SHA-256")
             val buf = ByteArray(1 shl 16)
@@ -218,6 +265,8 @@ class ModelManifest(val json: JSONObject) {
     val sha256: String = json.getString("sha256")
     val parts: List<Part>
     val total: Long
+    /** the same model with its weights in 8 bits (model/INT8.md), for the phone's own listener: a quarter the size */
+    val int8: Part? = json.optJSONObject("int8")?.let { Part(it.getString("file"), it.getLong("size"), it.getString("sha256"), 0) }
 
     init {
         val arr = json.getJSONArray("parts")

@@ -90,11 +90,11 @@ MANIFEST = json.load(open("android/app/src/main/assets/www/model/manifest.json")
 
 
 def model_sums():
-    """SHA-256 of the kept model, worked out on the phone, against the manifest: the phone's own listener keeps the
-    three downloaded parts as the one file they make up"""
-    r = adb("shell", "run-as", PKG, "sha256sum", "files/model/" + MANIFEST["model"]).split()
+    """SHA-256 of the phone's own listener's model (the 8-bit one), worked out on the phone, against the manifest"""
+    small = MANIFEST["int8"]
+    r = adb("shell", "run-as", PKG, "sha256sum", "files/model/" + small["file"]).split()
     h = r[0] if r else "missing"
-    return ([] if h == MANIFEST["sha256"] else [MANIFEST["model"]]), [f"whole:{h[:12]}"]
+    return ([] if h == small["sha256"] else [small["file"]]), [f"int8:{h[:12]}"]
 
 
 def model_log():
@@ -160,12 +160,12 @@ def main():
 
     # ---- the listener model: fetched once (263 MB), kept in the app's files; the phone runs it itself
     e, secs, notes = wait_engine(p, 900)
-    check(e.get("ready") and e.get("native"), "the phone's own listener ready after the first-run model download",
-          f"{secs:.0f}s, notes {notes}, error {e.get('error')}, {ear_log()}")
+    check(e.get("ready") and e.get("native") and e.get("model") == "int8", "the phone's own listener ready after the first-run download of its 8-bit model (73 MB)",
+          f"{secs:.0f}s, notes {notes}, error {e.get('error')}, {e.get('model')}, {ear_log()}")
     files = adb("shell", "run-as", PKG, "ls", "-l", "files/model")
     asked = [l for l in model_log() if "asked for" in l and "(AzkarEarLoad)" not in l]
-    check(MANIFEST["model"] + "\n" in files + "\n" and ".part" not in files and ".tmp" not in files and not asked,
-          "model kept in the app's own files, as one file; the page never asked for it", files.strip().replace("\n", " | ") + f" {asked or model_log()}")
+    check(MANIFEST["int8"]["file"] + "\n" in files + "\n" and ".part" not in files and MANIFEST["model"] + "\n" not in files + "\n" and ".tmp" not in files and not asked,
+          "the 8-bit model kept in the app's own files (no full model needed); the page never asked for it", files.strip().replace("\n", " | ") + f" {asked or model_log()}")
     bad, seen = model_sums()
     check(not bad, "kept model matches its SHA-256 (worked out on the phone)", f"{seen} {model_log()}")
     pkg = adb("shell", "dumpsys", "package", PKG)
@@ -333,8 +333,13 @@ def main():
     orig = p.js("JSON.stringify({place: state.settings.place, lat: state.settings.lat, lng: state.settings.lng, fajr_angle: state.settings.fajr_angle, isha_angle: state.settings.isha_angle, asr_factor: state.settings.asr_factor})")
     p.js("azkarRemind.sync(true); true")
     time.sleep(1)
+    for _ in range(3):                                   # the phone is in Jeddah now (its GPS says so, as any app sees it)
+        try: adb("emu", "geo", "fix", "39.1925", "21.4858")
+        except Exception as e: log("geo fix:", repr(e)[:100])
+        time.sleep(1)
     st = p.js("AzkarNative.follow(true)")
-    p.js("AzkarNative.debugLocation(21.4858, 39.1925); true")                # Jeddah
+    time.sleep(4)
+    p.js("AzkarNative.debugLocation(21.4858, 39.1925); true")                # and Android's update about it comes in
     time.sleep(3)
     moved = json.loads(p.js("AzkarNative.placeGet()") or "{}")
     exp = p.js("""(() => { const s = {lat: 21.4858, lng: 39.1925, fajr_angle: 18.5, isha_angle: -90, asr_factor: 1}, b = new Date(); b.setHours(12, 0, 0, 0);
@@ -361,6 +366,8 @@ def main():
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
     p.js("AzkarNative.follow(false); true")
+    try: adb("emu", "geo", "fix", "-84.3733", "33.9304")                     # back home
+    except Exception as e: log("geo fix:", repr(e)[:100])
     p.js(f"fetch('/api/settings', {{method: 'POST', headers: {{'Content-Type': 'application/json'}}, body: JSON.stringify(Object.assign({orig}, {{located: true}}))}}).then(r => r.json()).then(r => {{ state.settings = r.settings; azkarRemind.sync(true); }}); true")
     time.sleep(2)
     check(p.js("state.settings.place") == json.loads(orig)["place"], "following off; the place set back as it was", p.js("state.settings.place"))
@@ -435,9 +442,9 @@ def main():
     p = Page()
     p.connect()
     p.wait("typeof state !== 'undefined' && !!state.date", 60)
-    e, secs, notes = wait_engine(p, 300)
-    check(e.get("ready") and not e.get("native") and not any("Downloading" in n for n in notes),
-          "the page's own listener ready, reading the model from the phone's one file", f"{secs:.1f}s, notes {notes}, error {e.get('error')}, log {model_log()}")
+    e, secs, notes = wait_engine(p, 600)
+    check(e.get("ready") and not e.get("native"),
+          "the page's own listener ready (its full model downloaded for it)", f"{secs:.1f}s, notes {notes}, error {e.get('error')}, log {model_log()}")
     p.js("""(() => {
       navigator.mediaDevices.getUserMedia = async () => {          // the test recording stands in for the microphone
         const ac = new AudioContext();
@@ -490,8 +497,8 @@ def main():
     p.connect()
     p.wait("typeof state !== 'undefined' && !!state.date", 60)
     e, secs, notes = wait_engine(p, 300)
-    check(e.get("ready") and e.get("native") and not any("Downloading" in n for n in notes), "cold start: the phone's listener ready from its own files, no download",
-          f"{secs:.1f}s, notes {notes}, error {e.get('error')}, log {model_log()} {ear_log()}")
+    check(e.get("ready") and e.get("native") and e.get("model") == "int8" and not any("Downloading" in n for n in notes), "cold start: the phone's listener ready from its own files (8-bit), no download",
+          f"{secs:.1f}s, notes {notes}, error {e.get('error')}, {e.get('model')}, log {model_log()} {ear_log()}")
 
     # ---- the Arabic edition
     p.js("AzkarNative.setEdition('ar')")
@@ -513,22 +520,26 @@ def main():
     p2.js("AzkarNative.setEdition('en')")
     time.sleep(3)
 
-    # ---- the kept model damaged on purpose: noticed as it is read, removed, downloaded again; the listener still starts
-    whole = MANIFEST["model"]
+    # ---- the kept model damaged on purpose: noticed as it is read and removed; the listener still starts (on the full
+    # model, which the page's listener downloaded earlier), and the 8-bit one comes down again in the background
+    small = MANIFEST["int8"]["file"]
     adb("shell", "am", "force-stop", PKG)
-    adb("shell", f"run-as {PKG} sh -c \"printf 'damaged-on-purpose' | dd of=files/model/{whole} bs=1 seek=100000000 conv=notrunc 2>/dev/null\"")
+    adb("shell", f"run-as {PKG} sh -c \"printf 'damaged-on-purpose' | dd of=files/model/{small} bs=1 seek=50000000 conv=notrunc 2>/dev/null\"")
     bad, seen = model_sums()
-    check(bad == [whole], "test set-up: the kept model damaged on purpose", seen)
+    check(bad == [small], "test set-up: the kept 8-bit model damaged on purpose", seen)
     adb("logcat", "-c")
     adb("shell", "am", "start", "-W", "-n", ACT)
     p = Page()
     p.connect()
     p.wait("typeof state !== 'undefined' && !!state.date", 60)
     e, secs, notes = wait_engine(p, 600)
-    bad, seen = model_sums()
-    check(e.get("ready") and any("Downloading" in n for n in notes) and not bad,
-          "a damaged kept part is noticed, downloaded again, and the listener still starts",
-          f"{secs:.1f}s, notes {notes}, error {e.get('error')}, sums {seen}, log {model_log()}")
+    for _ in range(60):                                  # the 8-bit model again, in the background
+        bad, seen = model_sums()
+        if not bad: break
+        time.sleep(3)
+    check(e.get("ready") and not bad,
+          "a damaged kept model is noticed and removed, the listener still starts, and the model comes down again",
+          f"{secs:.1f}s, {e.get('model')}, notes {notes}, error {e.get('error')}, sums {seen}, log {model_log()} {ear_log()}")
 
 
 try:
