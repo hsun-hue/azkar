@@ -14,4 +14,6 @@
     <string name="widget_adhkar">Today\'s adhkār</string>
     <string name="widget_adhkar_desc">Your adhkār today; tap one to begin it</string>
     <string name="widget_open">Open Azkar once to show the times</string>
+    <string name="widget_mid">Middle of the night</string>
+    <string name="widget_third">Last third</string>
 </resources>

@@ -263,8 +263,11 @@ def main():
     # the preview screen writes down what each widget shows (a live countdown keeps uiautomator from ever settling)
     rep = adb("shell", "run-as", PKG, "cat", "files/widget_preview.txt")
     big = next((l for l in rep.splitlines() if l.startswith("OK Prayer times · 4×2")), "")
-    check(rep.count("\nOK ") + rep.startswith("OK ") == 5 and "FAILED" not in rep and " AH" in big and "Fajr" in big and "Maghrib" in big,
+    xl = next((l for l in rep.splitlines() if l.startswith("OK Prayer times · 4×3")), "")
+    check(rep.count("\nOK ") + rep.startswith("OK ") == 6 and "FAILED" not in rep and " AH" in big and "Fajr" in big and "Maghrib" in big,
           "widgets draw on the phone (prayer times, today's adhkār)", rep.strip().replace("\n", " ¶ ")[:600])
+    check(all(w in xl for w in (" AH", "Fajr", "Middle of the night", "Last third", "After prayer", "Morning", "Evening", "Before sleep")),
+          "the prayer widget at four by three: the place, the night's middle and last third, and today's adhkār", xl[:420])
     wd = json.loads(re.search(r'name="widget">(.*?)</string>', prefs, re.S).group(1).replace("&quot;", '"').replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">"))
     today = next(d for d in wd["days"] if d["d"] == adb("shell", "date", "+%Y-%m-%d").strip())
     after = today["t"][4] + 10 * 60000                                         # ten minutes after Maghrib
@@ -322,6 +325,45 @@ def main():
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
     check(p.js("!document.querySelector('.modal.open')"), "Back button closes Settings")
+
+    # ---- following the location: the phone moves the place itself (as it would with the app closed); the widgets and
+    # the prayer-time notifications follow at once, worked out by the phone, and the page takes the place when it opens
+    for perm in ("ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION", "ACCESS_BACKGROUND_LOCATION"):
+        adb("shell", "pm", "grant", PKG, "android.permission." + perm, check=False)
+    orig = p.js("JSON.stringify({place: state.settings.place, lat: state.settings.lat, lng: state.settings.lng, fajr_angle: state.settings.fajr_angle, isha_angle: state.settings.isha_angle, asr_factor: state.settings.asr_factor})")
+    p.js("azkarRemind.sync(true); true")
+    time.sleep(1)
+    st = p.js("AzkarNative.follow(true)")
+    p.js("AzkarNative.debugLocation(21.4858, 39.1925); true")                # Jeddah
+    time.sleep(3)
+    moved = json.loads(p.js("AzkarNative.placeGet()") or "{}")
+    exp = p.js("""(() => { const s = {lat: 21.4858, lng: 39.1925, fajr_angle: 18.5, isha_angle: -90, asr_factor: 1}, b = new Date(); b.setHours(12, 0, 0, 0);
+      return [0, 1].map((i) => { const d = new Date(b); d.setDate(b.getDate() + i); const t = prayerTimes(d, s); return ['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'].map((k) => +t[k]); }); })()""")
+    prefs = adb("shell", "run-as", PKG, "cat", "shared_prefs/azkar.xml")
+    wd = json.loads(re.search(r'name="widget">(.*?)</string>', prefs, re.S).group(1).replace("&quot;", '"').replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">"))
+    wtoday = next((d for d in wd["days"] if d["d"] == adb("shell", "date", "+%Y-%m-%d").strip()), {})
+    rem = json.loads(p.js("AzkarNative.debugReminders()") or "[]")
+    adhan = [r for r in rem if r["k"].startswith("adhan_")]
+    want = sorted(t for day in exp for t in day if t > time.time() * 1000 + 60000)
+    a0 = adhan[0] if adhan else {}
+    check(moved.get("place") == "Jeddah" and moved.get("isha_angle") == -90 and moved.get("auto") and wd.get("place") == "Jeddah"
+          and wtoday.get("t") == exp[0] and a0.get("t") in want and "Jeddah" in a0.get("body", ""),
+          "following the location: moved to Jeddah, the phone sets the place (with Umm al-Qura), the widget's times and the prayer notifications itself",
+          f"{st[:80]} | {moved} | widget {wd.get('place')} {wtoday.get('s')} | first adhān {a0.get('k')} {a0.get('body')}")
+    p.js("window.__azPlace && __azPlace(); true")
+    time.sleep(3)
+    took = p.js("[state.settings.place, state.settings.lat, state.settings.isha_angle]")
+    check(took and took[0] == "Jeddah" and abs(took[1] - 21.4858) < 1e-4 and took[2] == -90, "the page takes the place the phone moved to", took)
+    p.js("document.getElementById('btnSettings').click()")
+    time.sleep(1)
+    fl = p.js("[!!document.getElementById('sFollow') && document.getElementById('sFollow').checked, document.getElementById('followLine') && document.getElementById('followLine').textContent]")
+    check(fl and fl[0] and "Jeddah" in (fl[1] or ""), "Settings → Prayer times: Follow my location, on, with where the times are for", fl)
+    adb("shell", "input", "keyevent", "KEYCODE_BACK")
+    time.sleep(1)
+    p.js("AzkarNative.follow(false); true")
+    p.js(f"fetch('/api/settings', {{method: 'POST', headers: {{'Content-Type': 'application/json'}}, body: JSON.stringify(Object.assign({orig}, {{located: true}}))}}).then(r => r.json()).then(r => {{ state.settings = r.settings; azkarRemind.sync(true); }}); true")
+    time.sleep(2)
+    check(p.js("state.settings.place") == json.loads(orig)["place"], "following off; the place set back as it was", p.js("state.settings.place"))
 
     # ---- a session, counted with the screen off, by the phone's own listener (the new way of counting)
     p.js("window.__azTab && __azTab('home')")

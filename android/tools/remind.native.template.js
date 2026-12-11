@@ -37,11 +37,12 @@
         const t = Math.round(p[k].getTime() + m * 60000);
         if (!(t > now + 30000)) continue;
         if (dayOf(t) === state.date && setDone(k)) continue;
-        out.push([t, k]);
+        out.push([t, k, ymd(day), m]);
       }
     }
     return out.sort((a, b) => a[0] - b[0]);
   }
+  const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
   // the next 30 days of prayer times, each one's notification as its time comes in
   function adhanItems() {
@@ -55,7 +56,9 @@
         const t = Math.round(p[k].getTime());
         if (!(t > now + 30000)) continue;
         const name = k === "dhuhr" && day.getDay() === 5 ? T.jumuah : PRAYER_LABEL[k];
-        out.push({ t, k: "adhan_" + k, title: T.adhanTitle(name), body: T.adhanBody(fmtTime(p[k]), place) });
+        // with the day, the prayer and the body's pattern, so the phone can set it again if the place changes
+        out.push({ t, k: "adhan_" + k, title: T.adhanTitle(name), body: T.adhanBody(fmtTime(p[k]), place),
+          d: ymd(day), p: k, off: 0, tpl: T.adhanBody("\u0001", "\u0002") });
       }
     }
     return out;
@@ -70,7 +73,7 @@
     const list = items();
     let ok = false;
     try {
-      ok = N.setReminders(JSON.stringify({ lang: LANG, items: list.map(([t, k]) => ({ t, k, title: R.title[k], body: R.body[k] || R.body.other })).concat(adhanItems()) }));
+      ok = N.setReminders(JSON.stringify({ lang: LANG, items: list.map(([t, k, d, off]) => ({ t, k, title: R.title[k], body: R.body[k] || R.body.other, d, p: k, off })).concat(adhanItems()) }));
     } catch (e) { console.warn("reminders:", e && e.message); }
     save({ basis, last: Date.now(), ok: !!ok, next: list[0] || null });
     render();

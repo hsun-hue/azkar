@@ -14,4 +14,6 @@
     <string name="widget_adhkar">أذكار اليوم</string>
     <string name="widget_adhkar_desc">أذكارك اليوم؛ اضغطي على أحدها لتبدئي</string>
     <string name="widget_open">افتحي التطبيق مرة لتظهر المواقيت</string>
+    <string name="widget_mid">منتصف الليل</string>
+    <string name="widget_third">الثلث الأخير</string>
 </resources>

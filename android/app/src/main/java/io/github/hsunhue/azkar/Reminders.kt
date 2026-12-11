@@ -30,11 +30,16 @@ object Reminders {
     private const val STALE = 20 * 60 * 1000L          // a reminder more than 20 minutes late is dropped
     const val ACTION_FIRE = "io.github.hsunhue.azkar.REMIND"
 
-    private data class Item(val t: Long, val k: String, val title: String, val body: String)
+    // d, p, off: the day (yyyy-MM-dd), the prayer and the minutes after its time, so the phone can set the time again
+    // when the place changes (following the location, the app closed); tpl: an adhān body with control characters
+    // 1 and 2 standing for the time and the place
+    private data class Item(val t: Long, val k: String, val title: String, val body: String,
+                            val d: String = "", val p: String = "", val off: Long = 0, val tpl: String = "")
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences("azkar", Context.MODE_PRIVATE)
 
-    private fun item(o: JSONObject) = Item(o.getLong("t"), o.getString("k"), o.optString("title"), o.optString("body"))
+    private fun item(o: JSONObject) = Item(o.getLong("t"), o.getString("k"), o.optString("title"), o.optString("body"),
+        o.optString("d"), o.optString("p"), o.optLong("off"), o.optString("tpl"))
 
     private fun load(ctx: Context): List<Item> = try {
         val arr = JSONArray(prefs(ctx).getString(KEY, "[]"))
@@ -46,7 +51,9 @@ object Reminders {
     private fun save(ctx: Context, items: List<Item>) {
         val arr = JSONArray()
         items.sortedBy { it.t }.forEach {
-            arr.put(JSONObject().put("t", it.t).put("k", it.k).put("title", it.title).put("body", it.body))
+            val o = JSONObject().put("t", it.t).put("k", it.k).put("title", it.title).put("body", it.body)
+            if (it.p.isNotEmpty()) o.put("d", it.d).put("p", it.p).put("off", it.off).put("tpl", it.tpl)
+            arr.put(o)
         }
         prefs(ctx).edit().putString(KEY, arr.toString()).commit()
     }
@@ -72,6 +79,26 @@ object Reminders {
         save(ctx, load(ctx) + Item(System.currentTimeMillis() + 5000, "test", o.optString("title", "Azkar"), o.optString("body")))
         schedule(ctx)
     }
+
+    /** the place changed (following the location): each reminder's time worked out again for it, here */
+    @Synchronized
+    fun recompute(ctx: Context, place: JSONObject) {
+        val now = System.currentTimeMillis()
+        val cache = HashMap<String, LongArray>()
+        val out = load(ctx).mapNotNull { it ->
+            val idx = PrayerTimes.KEYS.indexOf(it.p)
+            if (idx < 0 || it.d.isEmpty()) return@mapNotNull it
+            val pt = cache.getOrPut(it.d) { Place.times(it.d, place) }[idx]
+            val t = pt + it.off * 60_000L
+            if (t <= now + 30_000L) return@mapNotNull null
+            it.copy(t = t, body = if (it.tpl.isNotEmpty()) it.tpl.replace("\u0001", Place.clock(pt)).replace("\u0002", place.optString("place")) else it.body)
+        }
+        save(ctx, out)
+        schedule(ctx)
+    }
+
+    /** the kept reminders (for the checks) */
+    fun dump(ctx: Context): String = prefs(ctx).getString(KEY, "[]") ?: "[]"
 
     fun canExact(ctx: Context): Boolean =
         Build.VERSION.SDK_INT < 31 || ctx.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
@@ -158,6 +185,7 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Reminders.schedule(ctx)
         Widgets.refresh(ctx)
+        Follow.register(ctx)                               // Android forgets location requests at a restart
     }
 }
 

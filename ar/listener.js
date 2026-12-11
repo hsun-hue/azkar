@@ -282,7 +282,7 @@ class Spotter {
     this.id = z.id; this.wmap = z.wmap || new Array(m).fill(0);
     this.P = Int32Array.from(sk.map((c) => letters.indexOf(c) + 1));          // 0: a letter the model has not (never heard)
     this.alt = Int32Array.from(sk.map((c) => (CONF_LETTER[c] ? letters.indexOf(CONF_LETTER[c]) + 1 : 0)));
-    this.thr = -2 * tol; this.skip = -3; this.sub = -3.5; this.ins = -2.5; this.bad = -4; this.K = 3; this.wait = 2;
+    this.thr = -2 * tol; this.skip = -3; this.sub = -3.5; this.ins = -2.5; this.bad = -4; this.K = 3; this.wait = 2; this.recentMin = -6;
     // where a recitation may begin: its first letters perhaps swallowed (said again and again, a phrase's opening often
     // runs into the end of the one before), or after an opening that may be left out
     const spans = optionalSpans(z);
@@ -292,7 +292,8 @@ class Spotter {
     this.jumps = spans.filter(([a]) => a > 0);                                // [a, b): from letter a - 1 straight to letter b
     this.a = Array.from({ length: this.K + 1 }, () => new Float64Array(m).fill(NEG));
     this.s = Array.from({ length: this.K + 1 }, () => new Int32Array(m));
-    this.best = null; this.doneUntil = -1; this.lastCountT = null; this.lastEnd = -1; this.from = 0;
+    this.rc = Array.from({ length: this.K + 1 }, () => new Float64Array(m));
+    this.best = null; this.doneUntil = -1; this.lastCountT = null; this.lastEnd = -1;
   }
   // one frame (letter log-probabilities, its absolute index); a count is [start frame, end frame, score per letter]
   step(lq, t) {
@@ -304,19 +305,22 @@ class Spotter {
       const el = P[j] > 0 ? lq[P[j]] - mx : NEG, ea = alt[j] > 0 ? lq[alt[j]] - mx - 1 : NEG, h = Math.max(el, ea);
       e[j] = Math.max(h, this.sub); good[j] = h >= this.bad ? 1 : 0; stay[j] = Math.max(r0, el, this.ins);
     }
-    const a = this.a, s = this.s, na = a.map((row, k) => row.map((v, j) => v + stay[j])), ns = s.map((row) => Int32Array.from(row));
-    const offer = (k, j, v, st) => { if (k <= K && v > na[k][j]) { na[k][j] = v; ns[k][j] = st; } };
+    // with each path, how well its last half second or so was heard (for the highlight: a path running ahead of the
+    // voice through letters nobody said pays for it here, at once)
+    const a = this.a, s = this.s, rc = this.rc, L = 0.9;
+    const na = a.map((row) => row.map((v, j) => v + stay[j])), ns = s.map((row) => Int32Array.from(row)), nr = rc.map((row) => row.map((v, j) => L * v + stay[j]));
+    const offer = (k, j, v, st, r) => { if (k <= K && v > na[k][j]) { na[k][j] = v; ns[k][j] = st; nr[k][j] = r; } };
     for (let kf = 0; kf <= K; kf++) {
-      const ak = a[kf], sk = s[kf];
+      const ak = a[kf], sk = s[kf], rk = rc[kf];
       for (let j = 1; j < m; j++) {
-        if (ak[j - 1] > NEG / 2) offer(good[j] ? 0 : kf + 1, j, ak[j - 1] + e[j], sk[j - 1]);
-        if (j >= 2 && ak[j - 2] > NEG / 2) offer(kf + 1 + (good[j] ? 0 : 1), j, ak[j - 2] + e[j] + this.skip, sk[j - 2]);
+        if (ak[j - 1] > NEG / 2) offer(good[j] ? 0 : kf + 1, j, ak[j - 1] + e[j], sk[j - 1], L * rk[j - 1] + e[j]);
+        if (j >= 2 && ak[j - 2] > NEG / 2) offer(kf + 1 + (good[j] ? 0 : 1), j, ak[j - 2] + e[j] + this.skip, sk[j - 2], L * rk[j - 2] + e[j] + this.skip);
       }
-      for (const [ja, jb] of this.jumps) if (ak[ja - 1] > NEG / 2) offer(good[jb] ? 0 : kf + 1, jb, ak[ja - 1] + e[jb] - 2, sk[ja - 1]);
+      for (const [ja, jb] of this.jumps) if (ak[ja - 1] > NEG / 2) offer(good[jb] ? 0 : kf + 1, jb, ak[ja - 1] + e[jb] - 2, sk[ja - 1], L * rk[ja - 1] + e[jb] - 2);
     }
-    for (const [j, pen] of this.starts) offer(good[j] ? 0 : 1, j, pen + e[j], t);
+    for (const [j, pen] of this.starts) offer(good[j] ? 0 : 1, j, pen + e[j], t, pen + e[j]);
     for (let k = 0; k <= K; k++) for (let j = 0; j < m; j++) if (ns[k][j] <= this.doneUntil) na[k][j] = NEG;
-    this.a = na; this.s = ns;
+    this.a = na; this.s = ns; this.rc = nr;
     const sc = na[0][m - 1];
     if (sc >= this.thr * m && (this.best === null || sc > this.best[0])) this.best = [sc, t, ns[0][m - 1]];
     if (this.best !== null && t > this.best[1] && (t - this.best[1] >= this.wait || (P[m - 1] > 0 ? lq[P[m - 1]] - mx : NEG) < Math.max(r0, -0.5)))
@@ -331,12 +335,13 @@ class Spotter {
   }
   // at the end of listening: a recitation that reached its last letter well counts, even without frames after it
   idleCommit() { return this.best === null ? [] : [this.commit()]; }
-  // the word the recitation has reached (never ahead of what was heard), or -1
+  // the word the recitation has reached (never ahead of what was heard), or -1: the furthest letter a path got to by
+  // hearing it well. (Not the best-scoring path: a fresh start on a repeated word — the second lā of "lā ilāha illā
+  // llāhu waḥdahu lā sharīka lah", another Allāhumma — scores as well as the recitation itself, but has not got as far.)
   partialWord() {
-    let bj = -1, bv = NEG;
-    for (let k = 0; k <= this.K; k++) for (let j = 0; j < this.m; j++) if (this.a[k][j] > bv) { bv = this.a[k][j]; bj = j; }
-    if (bj < 0 || bv < -3 - 0.6 * (bj + 1)) return -1;
-    return this.wmap[bj];
+    const a0 = this.a[0], r0 = this.rc[0];
+    for (let j = this.m - 1; j >= 0; j--) if (a0[j] >= -3 - 0.6 * (j + 1) && r0[j] >= this.recentMin) return this.wmap[j];
+    return -1;
   }
 }
 

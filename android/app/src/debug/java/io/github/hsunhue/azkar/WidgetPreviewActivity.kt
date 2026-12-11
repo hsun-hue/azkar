@@ -47,11 +47,12 @@ class WidgetPreviewActivity : Activity() {
                 report.append("FAILED $label: $e\n")
             }
         }
-        add("Prayer times · 4×2", Widgets.prayerViews(this, d, now, true), 320, 140)
-        add("Prayer times · 2×1", Widgets.prayerViews(this, d, now, false), 160, 80)
+        add("Prayer times · 4×3", Widgets.prayerViews(this, d, now, Widgets.XL), 320, 250)
+        add("Prayer times · 4×2", Widgets.prayerViews(this, d, now, Widgets.LARGE), 320, 140)
+        add("Prayer times · 2×1", Widgets.prayerViews(this, d, now, Widgets.SMALL), 160, 80)
         add("Today's adhkār · 4×1", Widgets.adhkarViews(this, d, now, true), 320, 80)
         add("Today's adhkār · 2×1", Widgets.adhkarViews(this, d, now, false), 160, 80)
-        add("Before the app has run once", Widgets.prayerViews(this, null, now, true), 320, 140)
+        add("Before the app has run once", Widgets.prayerViews(this, null, now, Widgets.LARGE), 320, 140)
         setContentView(ScrollView(this).apply { addView(col) })
         File(filesDir, "widget_preview.txt").writeText(report.toString())
     }

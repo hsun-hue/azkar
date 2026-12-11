@@ -14,6 +14,8 @@
     <!-- prayer times for "Use my location" -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- following the location with the app closed, only if the owner allows it "all the time" (Settings → Place) -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <!-- prayer reminders, set on the phone itself -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -98,6 +100,10 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
             </intent-filter>
         </receiver>
+
+        <receiver
+            android:name=".LocationReceiver"
+            android:exported="false" />
 
         <!-- ONNX Runtime (the phone's own listener) brings Microsoft's usage telemetry: never started here, so nothing
              about the listener leaves the phone -->

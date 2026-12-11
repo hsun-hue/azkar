@@ -83,6 +83,11 @@ class MainActivity : ComponentActivity() {
         js("window.__azEarMic && __azEarMic($ok)")
     }
     private val earSink: (String) -> Unit = { s -> js("window.__azEar && __azEar($s)") }
+    // following the location (Settings → Place): Android's own prompts ("while using the app", then "all the time"),
+    // then the page told where things stand
+    private val followPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { followDone() }
+    private val alwaysPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { followDone() }
+    private val placeChanged: () -> Unit = { js("window.__azPlace && __azPlace()") }
     private val geoPerm = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
         pendingGeo?.invoke(pendingGeoOrigin, res.values.any { it }, false)
         pendingGeo = null
@@ -133,6 +138,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         prefs = getSharedPreferences("azkar", MODE_PRIVATE)
         Notify.channels(this)
+        Place.changed = placeChanged
         if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) WebView.setWebContentsDebuggingEnabled(true)
 
         root = FrameLayout(this)
@@ -303,6 +309,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         web.onResume()
         compass.resume()
+        Follow.check(this)                                  // where the phone is now, if following
     }
 
     override fun onPause() {
@@ -317,6 +324,7 @@ class MainActivity : ComponentActivity() {
             Ear.stop()
             Ear.sink = null
         }
+        if (Place.changed === placeChanged) Place.changed = null
         if (listening) ListenService.stop(this)
         root.removeView(web)
         web.destroy()
@@ -337,6 +345,29 @@ class MainActivity : ComponentActivity() {
 
     fun startUrl(go: String?, tab: String? = null): String =
         "https://$HOST/" + (if (edition() == "ar") "ar/" else "") + (if (go != null) "#go=$go" else if (tab != null) "#tab=$tab" else "")
+
+    /** follow the location or not: the status (as Follow.status), or "asking" while Android asks for the permission */
+    fun follow(on: Boolean): String {
+        Follow.set(this, on)
+        if (on && Follow.permission(this) == "none") {
+            runOnUiThread { followPerm.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }
+            return "asking"
+        }
+        if (on) Follow.check(this)
+        return Follow.status(this)
+    }
+
+    /** "Allow all the time", so the times follow with the app closed (Android shows its own settings page for it) */
+    fun followAlways() {
+        if (Build.VERSION.SDK_INT >= 29) runOnUiThread {
+            try { alwaysPerm.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) } catch (_: ActivityNotFoundException) {}
+        }
+    }
+
+    private fun followDone() {
+        if (Follow.permission(this) != "none") Follow.check(this)
+        js("window.__azFollow && __azFollow(${JSONObject.quote(Follow.status(this))})")
+    }
 
     /** the phone's own listener (Ear): "started", "mic" (asking for the microphone; the page is told), or why not */
     fun earStart(test: Boolean): String {

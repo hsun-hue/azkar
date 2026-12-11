@@ -22,6 +22,12 @@
     avoidSrc: "صحيح مسلم 831 · تقدير الدقائق لابن عثيمين (الشرح الممتع)",
     pl: { guess: (c) => `المواقيت محسوبة لمدينة ${c}، تقديرًا من المنطقة الزمنية للهاتف.`, use: "استخدمي موقعي", keep: (c) => `إبقاء ${c}`,
       finding: "جارٍ تحديد موقعك…", fail: "تعذّر تحديد موقعك — اضبطيه من الإعدادات.", done: (c) => `المواقيت الآن لمدينة ${c}` },
+    fo: { title: "اتباع موقعي", off: "متوقف — المواقيت للمكان المحدد أدناه.", asking: "في انتظار إذن الموقع من أندرويد…",
+      always: (p, ago) => `يعمل — تتبعكِ المواقيت حتى والتطبيق مغلق. الآن: ${p}${ago ? ` (منذ ${ago})` : ""}.`,
+      while: (p) => `يعمل والتطبيق مفتوح فقط. الآن: ${p}. اسمحي به «طوال الوقت» لتتبعكِ المواقيت والتطبيق مغلق.`,
+      allow: "السماح طوال الوقت", denied: "لم يُسمح بالموقع — يمكنكِ السماح به من إعدادات الهاتف.",
+      note: "تقريبي (أبراج الاتصال والواي فاي)، ولا يغادر الهاتف. يتجدد المكان إذا ابتعدتِ بضعة كيلومترات؛ وتغيير المكان يدويًا يتبدل عند الانتقال.",
+      moved: (c) => `المواقيت الآن لـ ${c} (موقعك)`, min: (n) => `${n} د`, hr: (n) => `${n} س`, day: (n) => `${n} ي` },
     q: { from: "من الشمال الجغرافي", facing: "أنتِ تتجهين إلى القبلة", right: (d) => `استديري يمينًا ${d}°`, left: (d) => `استديري يسارًا ${d}°`,
       dist: (km) => `الكعبة على بعد ${km} كم`, flat: "أمسكي الهاتف مسطّحًا، أو قائمًا أمامك.",
       calib: "البوصلة تحتاج إلى معايرة: حرّكي الهاتف على شكل الرقم 8، بعيدًا عن المعادن والمغناطيس.",
@@ -40,7 +46,8 @@
     mid: "منتصف الليل", third: "الثلث الأخير من الليل", change: "تغيير", asr1: "العصر: الجمهور", asr2: "العصر: الحنفي",
     hijri: "التاريخ الهجري", hijriAdj: ["−2", "−1", "كما يُحسب", "+1", "+2"], hijriNote: "حسب تقويم أم القرى؛ عدّليه ليوافق رؤية بلدك.",
     hijriMaghrib: "يبدأ اليوم الهجري عند المغرب", look: "المظهر", dark: "داكن", light: "فاتح",
-    w: { in: "بعد %s", open: "افتحي التطبيق مرة لتظهر المواقيت", after: "بعد الصلاة", morning: "الصباح", evening: "المساء", sleep: "قبل النوم", now: "الآن", done: "تمّت" },
+    w: { in: "بعد %s", open: "افتحي التطبيق مرة لتظهر المواقيت", after: "بعد الصلاة", morning: "الصباح", evening: "المساء", sleep: "قبل النوم", now: "الآن", done: "تمّت",
+      mid: "منتصف الليل", third: "الثلث الأخير" },
     loc: "en-GB", dateLocale: "ar-SA-u-ca-gregory-nu-latn",
   } : {
     nav: { home: "Adhkār", prayer: "Prayer", qibla: "Qibla", tasbih: "Tasbīḥ", settings: "Settings" },
@@ -50,6 +57,12 @@
     avoidSrc: "Muslim 831 · minutes as estimated by Ibn ʿUthaymīn (al-Sharḥ al-Mumtiʿ)",
     pl: { guess: (c) => `Prayer times are for ${c}, guessed from your phone's time zone.`, use: "Use my location", keep: (c) => `Keep ${c}`,
       finding: "Finding you…", fail: "Couldn't get your location — set it in Settings.", done: (c) => `Prayer times are now for ${c}` },
+    fo: { title: "Follow my location", off: "Off — the times are for the place set below.", asking: "Waiting for Android's location permission…",
+      always: (p, ago) => `On — the times follow you, even with the app closed. Now: ${p}${ago ? ` (${ago} ago)` : ""}.`,
+      while: (p) => `On while the app is open. Now: ${p}. Allow it "all the time" so the times follow you with the app closed.`,
+      allow: "Allow all the time", denied: "Location not allowed — you can allow it in the phone's settings.",
+      note: "Rough (cell towers and Wi-Fi), and it never leaves the phone. The place changes once you've moved a few kilometres; a place set by hand gives way when you move.",
+      moved: (c) => `Prayer times now for ${c} (your location)`, min: (n) => `${n} min`, hr: (n) => `${n} h`, day: (n) => `${n} d` },
     q: { from: "from true north", facing: "You're facing the Qibla", right: (d) => `Turn right ${d}°`, left: (d) => `Turn left ${d}°`,
       dist: (km) => `The Kaʿbah is ${km} km away`, flat: "Hold your phone flat, or upright in front of you.",
       calib: "The compass needs calibrating: move your phone in a figure 8, away from metal and magnets.",
@@ -68,7 +81,8 @@
     mid: "Middle of the night", third: "Last third of the night", change: "Change", asr1: "ʿAṣr: standard", asr2: "ʿAṣr: Ḥanafī",
     hijri: "Hijri date", hijriAdj: ["−2", "−1", "As calculated", "+1", "+2"], hijriNote: "Umm al-Qura calendar; adjust it to match the moonsighting where you are.",
     hijriMaghrib: "The new Hijri day begins at Maghrib", look: "Appearance", dark: "Dark", light: "Light",
-    w: { in: "in %s", open: "Open Azkar once to show the times", after: "After prayer", morning: "Morning", evening: "Evening", sleep: "Before sleep", now: "Now", done: "Done" },
+    w: { in: "in %s", open: "Open Azkar once to show the times", after: "After prayer", morning: "Morning", evening: "Evening", sleep: "Before sleep", now: "Now", done: "Done",
+      mid: "Middle of the night", third: "Last third" },
     loc: "en-US", dateLocale: undefined,
   };
   const KEYS = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
@@ -371,6 +385,43 @@
     }
   }
 
+  // ---------------------------------------------------------------- Settings → Prayer times → Follow my location
+  function ago(t) {
+    const m = Math.round((Date.now() - t) / 60000);
+    return !t ? "" : m < 60 ? L.fo.min(Math.max(1, m)) : m < 48 * 60 ? L.fo.hr(Math.round(m / 60)) : L.fo.day(Math.round(m / 1440));
+  }
+  function followRow(st) {
+    const cb = $id("sFollow"), line = $id("followLine"), btn = $id("followAlways");
+    if (!cb || !line) return;
+    if (!st) try { st = JSON.parse(N.followStatus()); } catch (_) { return; }
+    cb.checked = !!st.on;
+    const p = (state.settings && state.settings.place) || (st.place && st.place.place) || "";   // in the page's own language
+    line.textContent = !st.on ? L.fo.off : st.perm === "none" ? L.fo.denied : st.perm === "always" ? L.fo.always(p, ago(st.seen || (st.place && st.place.t))) : L.fo.while(p);
+    btn.classList.toggle("hidden", !(st.on && st.perm === "while"));
+  }
+  window.__azFollow = (s) => { let st = null; try { st = JSON.parse(s); } catch (_) {} followRow(st); setTimeout(() => { adoptNative(); followRow(); }, 2500); };
+  {
+    const h = [...document.querySelectorAll("#settingsModal h4")].find((x) => x.nextElementSibling && x.nextElementSibling.querySelector && x.nextElementSibling.querySelector("#sCity"));
+    if (h && typeof N.followStatus === "function") {
+      const box = mk("div"); box.id = "followBox"; box.style.cssText = "margin:.1rem 0 .6rem";
+      const lab = mk("label", "chk"), cb = mk("input"); cb.type = "checkbox"; cb.id = "sFollow";
+      lab.append(cb, document.createTextNode(" " + L.fo.title));
+      const line = mk("p", "faint"); line.id = "followLine"; line.style.cssText = "font-size:.75rem;margin:-.2rem 0 .3rem";
+      const btn = mk("button", "sm hidden", L.fo.allow); btn.type = "button"; btn.id = "followAlways";
+      const note = mk("p", "faint", L.fo.note); note.style.cssText = "font-size:.72rem;margin:.3rem 0 0";
+      cb.onchange = () => {
+        tick();
+        const r = N.follow(cb.checked);
+        if (r === "asking") line.textContent = L.fo.asking; else { try { followRow(JSON.parse(r)); } catch (_) {} setTimeout(() => { adoptNative(); followRow(); }, 2500); }
+      };
+      btn.onclick = () => { tick(); N.followAlways(); };
+      box.append(lab, line, btn, note);
+      h.after(box);
+      new MutationObserver(() => { if ($id("settingsModal").classList.contains("open")) followRow(); })
+        .observe($id("settingsModal"), { attributes: true, attributeFilter: ["class"] });
+    }
+  }
+
   // ---------------------------------------------------------------- the phone's own listener (Ear): the phone runs the
   // model on the microphone as Android gives it to speech recognisers, and sends what it hears every 0.48 s (12 frames
   // of letter probabilities); the page's listener counts them, the new way (following the words) or as before.
@@ -437,7 +488,10 @@
     if (o.final) { if (me.final) me.final(); return; }
     me.level = Math.max(o.lvl || 0, me.level * 0.85);
     if (o.ms) { me.ms = (me.ms || 0) + o.ms; me.chunks = (me.chunks || 0) + 1; }
-    if (rec) rec.samples = o.n;                       // the recording and its log on the microphone's clock
+    if (rec) {
+      rec.samples = o.n;                              // the recording and its log on the microphone's clock
+      if (o.n - (rec.checkAt || 0) >= 15 * 16000) { rec.checkAt = o.n; try { N.recCheck(recJSON()); } catch (_) {} }   // the log so far, every 15 s
+    }
     me.queue.push(o);
     pump(me);
   };
@@ -717,7 +771,37 @@
   const readJSON = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch (_) { return null; } };
   const placeOf = (s) => ({ place: s.place || "", lat: Number(s.lat), lng: Number(s.lng), fajr_angle: Number(s.fajr_angle), isha_angle: Number(s.isha_angle), asr_factor: Number(s.asr_factor) });
   const samePlace = (a, b) => a && b && Math.abs(a.lat - b.lat) < 1e-4 && Math.abs(a.lng - b.lng) < 1e-4 && a.fajr_angle === b.fajr_angle && a.isha_angle === b.isha_angle && a.asr_factor === b.asr_factor;
-  function remember() { if (state.settings && state.settings.located !== false) try { localStorage.setItem(PLACE, JSON.stringify({ ...placeOf(state.settings), t: Date.now() })); } catch (_) {} }
+  function remember() {
+    if (state.settings && state.settings.located !== false) try { localStorage.setItem(PLACE, JSON.stringify({ ...placeOf(state.settings), t: Date.now() })); } catch (_) {}
+    if (state.settings) try { N.placeSet(JSON.stringify(placeOf(state.settings))); } catch (_) {}     // the phone keeps it too (to follow the location)
+  }
+  // the phone moved the place (following the location, perhaps with the app closed): the page takes it, named in its
+  // own language, and sets its own reminders and widgets from it
+  let adopting = false;
+  async function adoptNative() {
+    if (adopting || !state.settings) return false;
+    let p = null;
+    try { const s = N.placeGet(); p = s ? JSON.parse(s) : null; } catch (_) {}
+    if (!p || !p.auto) return false;
+    const fix = { lat: Number(p.lat), lng: Number(p.lng), fajr_angle: Number(p.fajr_angle), isha_angle: Number(p.isha_angle), asr_factor: Number(p.asr_factor) };
+    if (samePlace(fix, placeOf(state.settings))) return false;
+    adopting = true;
+    try {
+      const near = typeof nearestCity === "function" ? nearestCity(fix.lat, fix.lng) : null;
+      const name = near && near.d < 60 ? CITY_NAME(near.c) : L.q.myLoc;
+      const res = await (await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ place: name, ...fix, located: true }) })).json();
+      if (res && res.settings) {
+        state.settings = res.settings; setPref("placeChecked", true); remember();
+        window.azkarRemind && azkarRemind.sync(true);
+        if (state.view === "home") renderHome(); else renderTimes();
+        refresh(); pushWidgets(false); if (cur === "qibla") qiblaOn();
+        window.toast && toast(L.fo.moved(name), 4000);
+        return true;
+      }
+    } catch (_) {} finally { adopting = false; }
+    return false;
+  }
+  window.__azPlace = () => { adoptNative(); followRow(); };
   async function adoptPlace() {
     let shared = readJSON(PLACE);
     if (!shared) {                       // first run of this version: the English side's place, if one was chosen there
@@ -770,13 +854,13 @@
     const saved0 = azkarRemind.settingsSaved;
     azkarRemind.settingsSaved = async function () { remember(); const r = await saved0.apply(this, arguments); refresh(); return r; };
   }
-  document.addEventListener("visibilitychange", () => { if (document.hidden) pushWidgets(false); else refresh(); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) pushWidgets(false); else { refresh(); adoptNative(); } });
   setInterval(() => { if (!document.hidden) renderBar(); }, 30000);
 
   // ---------------------------------------------------------------- start, once the page has its state
   function start() {
     syncNav(); renderBar(); pushWidgets(false);
-    adoptPlace().then(() => { renderBar(); pushWidgets(false); }).catch(() => {});
+    adoptNative().then((moved) => moved || adoptPlace()).then(() => { renderBar(); pushWidgets(false); remember(); }).catch(() => {});
     const m = location.hash.match(/^#tab=(\w+)/);
     if (m) { history.replaceState(null, "", location.pathname + location.search); tab(m[1]); }
   }

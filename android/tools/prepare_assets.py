@@ -210,6 +210,20 @@ def write_remind(ed, cfg):
     (cfg["dst"] / "remind.js").write_text(js, encoding="utf-8")
 
 
+def write_places():
+    """The page's cities and usual methods by country (index.html), for the phone to name a place it moved to and to
+    pick that country's method when following the location with the app closed (Place.kt)."""
+    page = (REPO / "index.html").read_text(encoding="utf-8")
+    def table(name):
+        m = re.search(r"^const " + name + r" = (.*);$", page, re.M)
+        if not m:
+            raise SystemExit(f"prepare_assets: {name} not found in index.html")
+        return json.loads(m.group(1))
+    cities = table("CITIES")
+    out = {"cities": [c[:5] for c in cities], "method": table("METHOD"), "hanafi": table("HANAFI")}
+    (OUT / "places.json").write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
 def main():
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -225,6 +239,7 @@ def main():
         shutil.copy2(REPO / "model" / name, OUT / "model" / name)
     for name in ("native.js", "app.js", "app.css"):
         shutil.copy2(TOOLS / name, OUT / name)
+    write_places()
     files = [p for p in OUT.rglob("*") if p.is_file()]
     print(f"prepare_assets: {len(files)} files, {sum(p.stat().st_size for p in files) / 1e6:.1f} MB in {OUT.relative_to(ANDROID)}")
 

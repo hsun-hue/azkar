@@ -43,6 +43,15 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun compass(on: Boolean, lat: Double, lng: Double) = ui { if (on) a.compass.start(lat, lng) else a.compass.stop() }
     @JavascriptInterface fun openChannelSettings(id: String) = ui { a.openChannelSettings(id) }
 
+    // the place the times are for, kept by the phone too, and following the location (Place, Follow)
+    @JavascriptInterface fun placeGet(): String = Place.get(a)?.toString() ?: ""
+    @JavascriptInterface fun placeSet(json: String) = Place.setFromPage(a, json)
+    @JavascriptInterface fun followStatus(): String = Follow.status(a)
+    @JavascriptInterface fun follow(on: Boolean): String = a.follow(on)
+    @JavascriptInterface fun followAlways() = a.followAlways()
+    @JavascriptInterface fun debugLocation(lat: Double, lng: Double) { if (BuildConfig.DEBUG) Place.onLocation(a, lat, lng, "test") }
+    @JavascriptInterface fun debugReminders(): String = if (BuildConfig.DEBUG) Reminders.dump(a) else ""
+
     // the phone's own listener (Ear): the model run by the phone, the page told what it hears (window.__azEar)
     @JavascriptInterface fun earStatus(): String = Ear.status()
     @JavascriptInterface fun earPrepare() = Ear.prepare(a)

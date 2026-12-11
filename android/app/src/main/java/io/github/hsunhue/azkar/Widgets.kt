@@ -53,6 +53,25 @@ object Widgets {
         refresh(ctx)
     }
 
+    /** the place changed (following the location, the app closed): the 30 days' times worked out again for it, here */
+    @Synchronized
+    fun recompute(ctx: Context, place: JSONObject) {
+        val d = data(ctx) ?: return
+        try {
+            val days = d.getJSONArray("days")
+            for (i in 0 until days.length()) {
+                val day = days.getJSONObject(i)
+                val t = Place.times(day.getString("d"), place)
+                day.put("t", org.json.JSONArray(t.toList())).put("s", org.json.JSONArray(t.map { Place.clock(it) }))
+            }
+            d.put("place", place.optString("place"))
+            ctx.getSharedPreferences("azkar", Context.MODE_PRIVATE).edit().putString(KEY, d.toString()).apply()
+        } catch (e: Exception) {
+            Log.w(TAG, "recompute: $e")
+        }
+        refresh(ctx)
+    }
+
     private fun data(ctx: Context): JSONObject? = try {
         ctx.getSharedPreferences("azkar", Context.MODE_PRIVATE).getString(KEY, null)?.let { JSONObject(it) }
     } catch (_: Exception) {
@@ -130,8 +149,13 @@ object Widgets {
     }
 
     // ---------------------------------------------------------------- prayer times
-    fun prayerViews(ctx: Context, d: JSONObject?, now: Long, large: Boolean): RemoteViews {
-        val rv = RemoteViews(ctx.packageName, if (large) R.layout.widget_prayer else R.layout.widget_prayer_small)
+    const val SMALL = 0
+    const val LARGE = 1
+    const val XL = 2                                        // four by three: with the place, the night and the adhkār
+
+    fun prayerViews(ctx: Context, d: JSONObject?, now: Long, size: Int): RemoteViews {
+        val large = size >= LARGE
+        val rv = RemoteViews(ctx.packageName, when (size) { XL -> R.layout.widget_prayer_xl; LARGE -> R.layout.widget_prayer; else -> R.layout.widget_prayer_small })
         rv.setOnClickPendingIntent(R.id.w_root, open(ctx, 201, "tab" to "prayer"))
         val n = d?.let { Now(it, now) }
         if (d == null || n?.today == null) {
@@ -143,6 +167,11 @@ object Widgets {
                 rv.setTextViewText(R.id.w_next_time, "")
                 rv.setTextViewText(R.id.w_greg, "")
                 rv.setViewVisibility(R.id.w_row, View.GONE)
+            }
+            if (size == XL) {
+                rv.setTextViewText(R.id.w_place, "")
+                rv.setViewVisibility(R.id.w_night, View.GONE)
+                rv.setViewVisibility(R.id.w_adhkar, View.GONE)
             }
             return rv
         }
@@ -178,7 +207,51 @@ object Widgets {
             rv.setTextColor(NAME[slot], if (isNext) teal else if (past) faint else dim)
             rv.setTextColor(TIME[slot], if (isNext) teal else if (past) faint else ink)
         }
+        if (size == XL) {
+            rv.setTextViewText(R.id.w_place, d.optString("place"))
+            rv.setViewVisibility(R.id.w_place, if (d.optString("place").isEmpty()) View.GONE else View.VISIBLE)
+            // the night (Maghrib to Fajr): its middle and its last third; before Fajr, the night now running
+            val night = night(d, n, now)
+            if (night == null) rv.setViewVisibility(R.id.w_night, View.GONE) else {
+                val w = d.getJSONObject("w")
+                val (mid, third, fajr) = night
+                rv.setViewVisibility(R.id.w_night, View.VISIBLE)
+                rv.setTextViewText(R.id.w_mid_n, w.optString("mid", ctx.getString(R.string.widget_mid)))
+                rv.setTextViewText(R.id.w_mid_t, Place.clock(mid))
+                rv.setTextViewText(R.id.w_third_n, w.optString("third", ctx.getString(R.string.widget_third)))
+                rv.setTextViewText(R.id.w_third_t, Place.clock(third))
+                val inThird = now in third until fajr
+                rv.setTextColor(R.id.w_third_t, if (inThird) teal else ink)
+                rv.setTextColor(R.id.w_third_n, if (inThird) teal else dim)
+            }
+            rv.setViewVisibility(R.id.w_adhkar, View.VISIBLE)
+            chips(ctx, rv, d, n, SETS)
+        }
         return rv
+    }
+
+    /** the night's middle and the start of its last third, and its Fajr: tonight's, or before Fajr the one now running */
+    private fun night(d: JSONObject, n: Now, now: Long): Triple<Long, Long, Long>? {
+        val days = d.getJSONArray("days")
+        fun t(key: String, i: Int): Long? {
+            for (k in 0 until days.length()) {
+                val o = days.getJSONObject(k)
+                if (o.optString("d") == key) return o.getJSONArray("t").optLong(i)
+            }
+            return null
+        }
+        val mag: Long
+        val fajr: Long
+        if (now < n.times[0]) {
+            mag = t(dayKey(plusDays(now, -1)), 4) ?: return null
+            fajr = n.times[0]
+        } else {
+            mag = n.times[4]
+            fajr = t(dayKey(plusDays(now, 1)), 0) ?: return null
+        }
+        val span = fajr - mag
+        if (span <= 0) return null
+        return Triple(mag + span / 2, mag + span * 2 / 3, fajr)
     }
 
     // ---------------------------------------------------------------- today's adhkār
@@ -192,12 +265,19 @@ object Widgets {
             rv.setOnClickPendingIntent(CHIP[0], open(ctx, 210, null))
             return rv
         }
+        val prog = d.optJSONObject("prog")
+        val nowSet = if (n.progressToday && prog != null && done(prog, "prayer", n) == false) "prayer" else n.period
+        chips(ctx, rv, d, n, if (wide) SETS else listOf(nowSet))
+        return rv
+    }
+
+    /** the adhkār chips (in the adhkār widget, and the prayer widget at its largest) */
+    private fun chips(ctx: Context, rv: RemoteViews, d: JSONObject, n: Now, shown: List<String>) {
         val w = d.getJSONObject("w")
         val prog = d.optJSONObject("prog")
         val teal = ContextCompat.getColor(ctx, R.color.w_teal)
         val ink = ContextCompat.getColor(ctx, R.color.w_ink)
         val nowSet = if (n.progressToday && prog != null && done(prog, "prayer", n) == false) "prayer" else n.period
-        val shown = if (wide) SETS else listOf(nowSet)
         val order = if (rtlByHand(d)) shown.reversed() else shown
         for (slot in 0 until 4) {
             if (slot >= order.size) { rv.setViewVisibility(CHIP[slot], View.GONE); continue }
@@ -210,7 +290,6 @@ object Widgets {
             rv.setInt(CHIP[slot], "setBackgroundResource", if (set == nowSet && !complete) R.drawable.widget_cell_now else R.drawable.widget_cell)
             rv.setOnClickPendingIntent(CHIP[slot], open(ctx, 211 + SETS.indexOf(set), "go" to (if (set == "prayer") n.prayer else set)))
         }
-        return rv
     }
 
     private fun done(prog: JSONObject, set: String, n: Now): Boolean? =
@@ -242,9 +321,13 @@ object Widgets {
             val adhkarIds = mgr.getAppWidgetIds(ComponentName(ctx, AdhkarWidget::class.java))
             for (id in prayerIds) {
                 val views = if (Build.VERSION.SDK_INT >= 31) RemoteViews(mapOf(
-                    SizeF(100f, 40f) to prayerViews(ctx, d, now, false),
-                    SizeF(220f, 105f) to prayerViews(ctx, d, now, true),
-                )) else prayerViews(ctx, d, now, bigEnough(mgr.getAppWidgetOptions(id), 220, 105))
+                    SizeF(100f, 40f) to prayerViews(ctx, d, now, SMALL),
+                    SizeF(220f, 105f) to prayerViews(ctx, d, now, LARGE),
+                    SizeF(220f, 205f) to prayerViews(ctx, d, now, XL),
+                )) else {
+                    val o = mgr.getAppWidgetOptions(id)
+                    prayerViews(ctx, d, now, if (bigEnough(o, 220, 205)) XL else if (bigEnough(o, 220, 105)) LARGE else SMALL)
+                }
                 mgr.updateAppWidget(id, views)
             }
             for (id in adhkarIds) {
