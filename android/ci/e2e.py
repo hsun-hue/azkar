@@ -264,10 +264,17 @@ def main():
     rep = adb("shell", "run-as", PKG, "cat", "files/widget_preview.txt")
     big = next((l for l in rep.splitlines() if l.startswith("OK Prayer times · 4×2")), "")
     xl = next((l for l in rep.splitlines() if l.startswith("OK Prayer times · 4×3")), "")
-    check(rep.count("\nOK ") + rep.startswith("OK ") == 6 and "FAILED" not in rep and " AH" in big and "Fajr" in big and "Maghrib" in big,
+    check(rep.count("\nOK ") + rep.startswith("OK ") == 8 and "FAILED" not in rep and " AH" in big and "Fajr" in big and "Maghrib" in big,
           "widgets draw on the phone (prayer times, today's adhkār)", rep.strip().replace("\n", " ¶ ")[:600])
     check(all(w in xl for w in (" AH", "Fajr", "Middle of the night", "Last third", "After prayer", "Morning", "Evening", "Before sleep")),
           "the prayer widget at four by three: the place, the night's middle and last third, and today's adhkār", xl[:420])
+    sizes = next((l for l in rep.splitlines() if l.startswith("SIZES")), "")
+    cut = [l for l in rep.splitlines() if l.startswith("CUT")]
+    short4x3 = [l for l in rep.splitlines() if l.startswith("SHORTENED Prayer times · 4×3")]
+    names = ("w_mid_n", "w_third_n", "a_n0", "a_n1", "a_n2", "a_n3")
+    check(sizes and not cut and not any(n in l for l in short4x3 for n in names),
+          "nothing in the widgets cut off, even at the smallest each layout is shown; the night's and the adhkār's names whole",
+          f"{sizes} | {cut} | {short4x3}")
     wd = json.loads(re.search(r'name="widget">(.*?)</string>', prefs, re.S).group(1).replace("&quot;", '"').replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">"))
     today = next(d for d in wd["days"] if d["d"] == adb("shell", "date", "+%Y-%m-%d").strip())
     after = today["t"][4] + 10 * 60000                                         # ten minutes after Maghrib

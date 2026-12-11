@@ -15,6 +15,7 @@ import android.text.TextUtils
 import android.util.Log
 import android.util.TypedValue
 import android.util.SizeF
+import android.view.LayoutInflater
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.content.ContextCompat
@@ -283,7 +284,7 @@ object Widgets {
             if (slot >= order.size) { rv.setViewVisibility(CHIP[slot], View.GONE); continue }
             val set = order[slot]
             rv.setViewVisibility(CHIP[slot], View.VISIBLE)
-            rv.setTextViewText(CHIP_N[slot], if (set == "prayer") "${w.optString("after")} · ${d.getJSONObject("names").optString(n.prayer)}" else w.optString(set))
+            rv.setTextViewText(CHIP_N[slot], w.optString(if (set == "prayer") "after" else set))   // (a tap opens the prayer's own)
             val (v, complete) = value(prog, set, n)
             rv.setTextViewText(CHIP_V[slot], v)
             rv.setTextColor(CHIP_V[slot], if (complete) teal else ink)
@@ -309,8 +310,30 @@ object Widgets {
     }
 
     // ---------------------------------------------------------------- drawing and the next redraw
-    private fun bigEnough(opts: Bundle, w: Int, h: Int) =
+    private fun bigEnough(opts: Bundle, w: Int, h: Float) =
         opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH) >= w && opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT) >= h
+
+    private var heights: Pair<Float, FloatArray>? = null
+
+    /** the height (dp) the four-by-two and the four-by-three layouts need, measured on this phone with its own fonts and
+     *  text size, so a larger layout is shown only where it fits without anything cut off */
+    fun minHeights(ctx: Context): FloatArray {
+        val scale = ctx.resources.configuration.fontScale
+        heights?.let { if (it.first == scale) return it.second }
+        val dm = ctx.resources.displayMetrics
+        fun need(layout: Int, fallback: Float): Float = try {
+            val v = LayoutInflater.from(ctx).inflate(layout, null)
+            v.measure(View.MeasureSpec.makeMeasureSpec((300 * dm.density).toInt(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+            v.measuredHeight / dm.density + 2f
+        } catch (e: Exception) {
+            Log.w(TAG, "measuring a widget layout: $e")
+            fallback
+        }
+        val h = floatArrayOf(need(R.layout.widget_prayer, 122f), need(R.layout.widget_prayer_xl, 236f))
+        heights = scale to h
+        return h
+    }
 
     fun refresh(ctx: Context) {
         try {
@@ -319,14 +342,15 @@ object Widgets {
             val now = System.currentTimeMillis()
             val prayerIds = mgr.getAppWidgetIds(ComponentName(ctx, PrayerWidget::class.java))
             val adhkarIds = mgr.getAppWidgetIds(ComponentName(ctx, AdhkarWidget::class.java))
+            val (hl, hx) = if (prayerIds.isNotEmpty()) minHeights(ctx).let { it[0] to it[1] } else 0f to 0f
             for (id in prayerIds) {
                 val views = if (Build.VERSION.SDK_INT >= 31) RemoteViews(mapOf(
                     SizeF(100f, 40f) to prayerViews(ctx, d, now, SMALL),
-                    SizeF(220f, 105f) to prayerViews(ctx, d, now, LARGE),
-                    SizeF(220f, 205f) to prayerViews(ctx, d, now, XL),
+                    SizeF(220f, hl) to prayerViews(ctx, d, now, LARGE),
+                    SizeF(220f, hx) to prayerViews(ctx, d, now, XL),
                 )) else {
                     val o = mgr.getAppWidgetOptions(id)
-                    prayerViews(ctx, d, now, if (bigEnough(o, 220, 205)) XL else if (bigEnough(o, 220, 105)) LARGE else SMALL)
+                    prayerViews(ctx, d, now, if (bigEnough(o, 220, hx)) XL else if (bigEnough(o, 220, hl)) LARGE else SMALL)
                 }
                 mgr.updateAppWidget(id, views)
             }
@@ -334,7 +358,7 @@ object Widgets {
                 val views = if (Build.VERSION.SDK_INT >= 31) RemoteViews(mapOf(
                     SizeF(100f, 40f) to adhkarViews(ctx, d, now, false),
                     SizeF(220f, 40f) to adhkarViews(ctx, d, now, true),
-                )) else adhkarViews(ctx, d, now, bigEnough(mgr.getAppWidgetOptions(id), 220, 40))
+                )) else adhkarViews(ctx, d, now, bigEnough(mgr.getAppWidgetOptions(id), 220, 40f))
                 mgr.updateAppWidget(id, views)
             }
             schedule(ctx, d, now, prayerIds.size + adhkarIds.size)
