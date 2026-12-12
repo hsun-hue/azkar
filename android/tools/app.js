@@ -1,8 +1,8 @@
 // The Android app's shell (only in the app; the website is unchanged): an app bar with the Hijri date and the next
-// prayer, a bottom bar (Adhkār · Prayer · Qibla · Tasbīḥ · Settings), a Prayer screen (the sun's path, a live
+// prayer, a bottom bar (Adhkār · Prayer · Qibla · Places · Settings), a Prayer screen (the sun's path, a live
 // countdown, the Hijri date that turns at Maghrib, Zawāl and the other times without voluntary prayer, the night's
-// middle and last third), a Qibla compass (the phone's own compass, from true north), app bars on the reading and
-// Tasbīḥ screens, full-screen Settings with switches, one place shared by both languages, and the data the
+// middle and last third), a Qibla compass (the phone's own compass, from true north), app bars on the reading
+// screens, a Places screen (prayer times in other cities), full-screen Settings with switches, one place shared by both languages, and the data the
 // home-screen widgets show (handed to the phone, which draws them).
 (() => {
   const N = window.AzkarNative;
@@ -15,7 +15,7 @@
   const pad2 = (n) => String(n).padStart(2, "0");
 
   const L = AR ? {
-    nav: { home: "الأذكار", prayer: "الصلاة", qibla: "القبلة", tasbih: "المسبحة", settings: "الإعدادات" },
+    nav: { home: "الأذكار", prayer: "الصلاة", qibla: "القبلة", places: "مدن", settings: "الإعدادات" },
     names: { fajr: "الفجر", sunrise: "الشروق", zawal: "الزوال", dhuhr: "الظهر", jumuah: "الجمعة", asr: "العصر", maghrib: "المغرب", isha: "العشاء" },
     noPrayer: "لا صلاة", nowTag: "الآن",
     avoidTitle: "أوقات النهي عن صلاة التطوع", avoid: { rise: "بعد الشروق", zawal: "قبيل الزوال", set: "قبيل الغروب" },
@@ -50,7 +50,7 @@
       mid: "منتصف الليل", third: "الثلث الأخير" },
     loc: "en-GB", dateLocale: "ar-SA-u-ca-gregory-nu-latn",
   } : {
-    nav: { home: "Adhkār", prayer: "Prayer", qibla: "Qibla", tasbih: "Tasbīḥ", settings: "Settings" },
+    nav: { home: "Adhkār", prayer: "Prayer", qibla: "Qibla", places: "Places", settings: "Settings" },
     names: { fajr: "Fajr", sunrise: "Sunrise", zawal: "Zawāl", dhuhr: "Dhuhr", jumuah: "Jumuʿah", asr: "ʿAṣr", maghrib: "Maghrib", isha: "ʿIshāʾ" },
     noPrayer: "no prayer", nowTag: "now",
     avoidTitle: "Times without voluntary prayer", avoid: { rise: "After sunrise", zawal: "Zawāl", set: "Before sunset" },
@@ -91,6 +91,7 @@
     home: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5Z"/></svg>',
     prayer: '<svg viewBox="0 0 24 24"><path d="M4 20h16M6 20v-6.5a6 6 0 0 1 12 0V20M12 4v3.5M10.5 5.5h3M9.5 20v-3a2.5 2.5 0 0 1 5 0v3"/></svg>',
     tasbih: '<svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="1.6"/><circle cx="17.3" cy="6.7" r="1.6"/><circle cx="19.5" cy="12" r="1.6"/><circle cx="17.3" cy="17.3" r="1.6"/><circle cx="6.7" cy="6.7" r="1.6"/><circle cx="4.5" cy="12" r="1.6"/><circle cx="6.7" cy="17.3" r="1.6"/><path d="M12 18.5v3"/></svg>',
+    places: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3Z"/></svg>',
     settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>',
     back: '<svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg>',
     qibla: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.6 8.4l-2.3 4.9-4.9 2.3 2.3-4.9z"/></svg>',
@@ -149,7 +150,7 @@
   nextBtn.onclick = () => { tick(); tab("prayer"); };
 
   const nav = mk("nav"); nav.id = "appNav";
-  for (const t of ["home", "prayer", "qibla", "tasbih", "settings"]) {
+  for (const t of ["home", "prayer", "qibla", "places", "settings"]) {
     const b = mk("button"); b.type = "button"; b.dataset.tab = t;
     const ic = mk("span", "ic"); ic.innerHTML = ICON[t];
     b.append(ic, mk("span", null, L.nav[t]));
@@ -174,6 +175,83 @@
     <p class="qbHint" id="qbHint"></p>
     <button class="pvMeta" id="qbMeta" type="button"></button>`;
   pv.after(qv);
+
+  // ---------------------------------------------------------------- Places: prayer times in cities you are not in
+  const PL = AR ? {
+    title: "مواقيت مدن أخرى", find: "ابحثي عن مدينة — مكة، لندن…", none: "لا توجد مدينة بهذا الاسم في القائمة.",
+    empty: "أضيفي مدينة لتري مواقيتها. مكانك وتذكيراتك تبقى كما هي.", add: "إضافة", remove: "إزالة",
+    nowThere: "الآن هناك", hanafi: "العصر: حنفي", diff: (h) => (h === 0 ? "نفس توقيتك" : h > 0 ? `متقدّمة ${h} س` : `متأخرة ${-h} س`),
+  } : {
+    title: "Prayer times elsewhere", find: "Search a city — Makkah, London…", none: "No city by that name in the list.",
+    empty: "Add a city to see its prayer times. Your own place and reminders stay as they are.", add: "Add", remove: "Remove",
+    nowThere: "Now there", hanafi: "ʿAṣr: Ḥanafī", diff: (h) => (h === 0 ? "same time as you" : h > 0 ? `${h}h ahead` : `${-h}h behind`),
+  };
+  const PKEY = "azkar.places.v1";
+  const plGet = () => { try { const a = JSON.parse(localStorage.getItem(PKEY) || "[]"); return Array.isArray(a) ? a : []; } catch (_) { return []; } };
+  const plSet = (a) => { try { localStorage.setItem(PKEY, JSON.stringify(a)); } catch (_) {} };
+  const cityOf = (key) => (typeof CITIES !== "undefined" ? CITIES.find((c) => `${c[0]}|${c[2]}` === key) : null);
+  const fold = (x) => String(x).normalize("NFD").replace(/[\u0300-\u036f\u064b-\u065f\u0670\u02bb\u02bf\u02be'ʿʾ]/g, "").replace(/[أإآ]/g, "ا").toLowerCase();
+  const zparts = (tz, t) => {                 // the date and clock in that city
+    const o = {}; for (const p of new Intl.DateTimeFormat("en-US", { timeZone: tz, year: "numeric", month: "numeric", day: "numeric", hour: "numeric", minute: "numeric", weekday: "short", hourCycle: "h23" }).formatToParts(t)) o[p.type] = p.value;
+    return { y: +o.year, m: +o.month, d: +o.day, h: +o.hour % 24, min: +o.minute, wd: o.weekday };
+  };
+  const zclock = (tz, t) => { try { return new Intl.DateTimeFormat(L.loc, { timeZone: tz, hour: "numeric", minute: "2-digit" }).format(t); } catch (_) { return ""; } };
+  function cityTimes(c, now) {               // that city's own date, its country's method; the instants are the same for everyone
+    const z = zparts(c[5], now), m = methodFor(c[2]), [fa, ia] = m.pair.split("/").map(Number);
+    const s = { lat: c[3], lng: c[4], fajr_angle: fa, isha_angle: ia, asr_factor: m.asr };
+    const t = prayerTimes(new Date(z.y, z.m - 1, z.d), s);
+    const keys = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
+    let next = keys.find((k) => k !== "sunrise" && t[k] > now), nt = next ? t[next] : null;
+    if (!next) { next = "fajr"; nt = prayerTimes(new Date(z.y, z.m - 1, z.d + 1), s).fajr; }
+    return { z, t, next, nt, fri: z.wd === "Fri", hanafi: m.asr === 2 };
+  }
+  const plv = mk("section", "hidden"); plv.id = "placesView";
+  plv.innerHTML = `<h3 class="plTitle"></h3><input id="plFind" type="search" autocomplete="off" enterkeyhint="search"><div id="plHits"></div><div id="plList"></div><p class="plEmpty" id="plEmpty"></p>`;
+  qv.after(plv);
+  plv.querySelector(".plTitle").textContent = PL.title;
+  const plFind = $id("plFind"); plFind.placeholder = PL.find;
+  function plHits() {
+    const box = $id("plHits"); box.innerHTML = "";
+    const q = fold(plFind.value.trim()); if (!q || typeof CITIES === "undefined") return;
+    const have = new Set(plGet());
+    const hits = CITIES.filter((c) => fold(c[0]).split(/[\s,()-]+/).concat([fold(c[0])]).some((w) => w.startsWith(q)) || fold(c[1]).includes(q)).slice(0, 8);
+    if (!hits.length) { box.append(mk("p", "plNone", PL.none)); return; }
+    for (const c of hits) {
+      const key = `${c[0]}|${c[2]}`, b = mk("button", "plHit"); b.type = "button";
+      b.append(mk("span", null, AR ? c[1] : c[0]), mk("small", null, have.has(key) ? "✓" : `+ ${PL.add}`));
+      b.onclick = () => { tick(); const a = plGet(); if (!a.includes(key)) a.unshift(key); plSet(a); plFind.value = ""; plFind.blur(); plHits(); renderPlaces(); };
+      box.append(b);
+    }
+  }
+  plFind.oninput = plHits;
+  let plTimer = 0;
+  function renderPlaces() {
+    const list = $id("plList"), now = new Date(); list.innerHTML = "";
+    const keys = plGet().filter(cityOf);
+    $id("plEmpty").textContent = keys.length ? "" : PL.empty;
+    for (const key of keys) {
+      const c = cityOf(key), r = cityTimes(c, now), card = mk("div", "plCard"); card.dataset.key = key;
+      const head = mk("div", "plHead"), nm = mk("b", "plName", AR ? c[1] : c[0]);
+      const off = Math.round((Date.UTC(r.z.y, r.z.m - 1, r.z.d, r.z.h, r.z.min) - Math.floor(+now / 60000) * 60000) / 1800000) / 2 + Math.round(now.getTimezoneOffset() / 30) / 2;
+      const clk = mk("span", "plClock", `${zclock(c[5], now)} · ${PL.diff(off)}`);
+      const x = mk("button", "plX", "×"); x.type = "button"; x.title = PL.remove; x.setAttribute("aria-label", PL.remove);
+      x.onclick = () => { tick(); plSet(plGet().filter((k) => k !== key)); renderPlaces(); };
+      head.append(nm, clk, x);
+      const nx = mk("div", "plNext");
+      nx.append(mk("span", null, nameOf(r.next, r.fri && r.next === "dhuhr")), mk("b", null, zclock(c[5], r.nt)), mk("em", null, plIn(r.nt - now)));
+      const row = mk("div", "plRow");
+      for (const k of KEYS) {
+        const cell = mk("div", "plCell" + (k === r.next && +r.nt === +r.t[k] ? " next" : "") + (r.t[k] <= now ? " past" : ""));
+        cell.append(mk("span", null, nameOf(k, r.fri)), mk("b", null, zclock(c[5], r.t[k])));
+        row.append(cell);
+      }
+      card.append(head, nx, row);
+      if (r.hanafi) card.append(mk("small", "plMeta", PL.hanafi));
+      list.append(card);
+    }
+  }
+  function plIn(ms) { const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60); return AR ? `${L.until} ${h ? `${h} س ${pad2(m % 60)} د` : `${m} د`}` : `${L.until} ${h ? `${h}h ${pad2(m % 60)}m` : `${m} min`}`; }
+  window.__azPlaces = { get: plGet, set: (a) => { plSet(a); renderPlaces(); }, times: (key) => { const c = cityOf(key); if (!c) return null; const r = cityTimes(c, new Date()); return { tz: c[5], next: r.next, t: Object.fromEntries(Object.entries(r.t).map(([k, v]) => [k, +v])), shown: [...document.querySelectorAll(`.plCard[data-key="${key}"] .plCell b`)].map((b) => b.textContent) }; }, clock: zclock };
   $id("pvMeta").onclick = () => { tick(); tab("settings"); setTimeout(() => { const g = $id("btnGeo"); if (g) g.scrollIntoView({ block: "center" }); }, 250); };
 
   let cur = "home", pvTimer = 0;
@@ -187,11 +265,11 @@
   function closeViews() {
     if (!pv.classList.contains("hidden")) { pv.classList.add("hidden"); clearInterval(pvTimer); }
     if (!qv.classList.contains("hidden")) { qv.classList.add("hidden"); qiblaOff(); }
+    if (!plv.classList.contains("hidden")) { plv.classList.add("hidden"); clearInterval(plTimer); }
     cur = "home";
   }
   function closeSettings() { const m = $id("settingsModal"); if (m && m.classList.contains("open")) m.classList.remove("open"); }
   function tab(t) {
-    if (t === "tasbih") { closeSettings(); const b = $id("btnTasbih"); if (b) b.click(); return; }
     if (t === "settings") { if (!document.querySelector("#settingsModal.open")) openSettings(); syncNav(); return; }
     closeSettings();
     if (state.view !== "home") show("home");
@@ -199,6 +277,9 @@
     if (t === "prayer") {
       $id("home").classList.add("hidden"); pv.classList.remove("hidden"); cur = "prayer";
       renderPrayer(); clearInterval(pvTimer); pvTimer = setInterval(tickPrayer, 1000);
+    } else if (t === "places") {
+      $id("home").classList.add("hidden"); plv.classList.remove("hidden"); cur = "places";
+      renderPlaces(); clearInterval(plTimer); plTimer = setInterval(renderPlaces, 20000);
     } else if (t === "qibla") {
       $id("home").classList.add("hidden"); qv.classList.remove("hidden"); cur = "qibla";
       qiblaOn();
@@ -222,9 +303,26 @@
     const tas = $id("tasbih");
     if (tas && !tas.classList.contains("hidden")) return back0 ? back0() : false;
     if (document.querySelector(".modal.open") || ($id("drawer") && $id("drawer").classList.contains("open"))) return back0 ? back0() : false;
-    if (cur === "prayer" || cur === "qibla") { tab("home"); return true; }
+    if (cur === "prayer" || cur === "qibla" || cur === "places") { tab("home"); return true; }
     return back0 ? back0() : false;
   };
+
+  // ---------------------------------------------------------------- while listening: the notification follows along
+  // (the dhikr being recited, its count, how far the session has come — a live update on the lock screen)
+  function liveSend() {
+    try {
+      if (!state.listening || state.view !== "session" || !N || !N.listenProgress) return;
+      const z = active(); if (!z) return;
+      const list = itemsOf(state.period), c = countOf(z.id), fin = list.filter((x) => isDone(x)).length;
+      const share = isDone(z) ? 0 : Math.min(99, Math.floor((100 * c) / Math.max(1, z.target)));
+      const text = AR ? `${c} من ${z.target} · أُنجز ${fin} من ${list.length}` : `${c} of ${z.target} · ${fin} of ${list.length} done`;
+      N.listenProgress(z.title, text, `${c}/${z.target}`, fin * 100 + share, list.length);
+    } catch (_) {}
+  }
+  for (const fn of ["renderCounter", "startListening"]) {
+    const f0 = window[fn];
+    if (typeof f0 === "function") window[fn] = function () { const r = f0.apply(this, arguments); setTimeout(liveSend, fn === "startListening" ? 600 : 0); return r; };
+  }
 
   // ---------------------------------------------------------------- Settings: back arrow, appearance, Hijri date
   for (const id of ["settingsModal", "customModal"]) {

@@ -159,6 +159,7 @@
 
   // a tap on a reminder opens that prayer's adhkār
   function go(k) {
+    if (k === "now") { try { k = currentPeriod(); } catch (_) { k = "morning"; } }   // the Quick Settings tile
     if (!k || !(k in PERIOD_NAME) || !ST() || !ST().azkar) return;
     beginSession(k);
   }

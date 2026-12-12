@@ -16,4 +16,16 @@
     <string name="widget_open">Open Azkar once to show the times</string>
     <string name="widget_mid">Middle of the night</string>
     <string name="widget_third">Last third</string>
+    <string name="tile_label">Adhkār</string>
+    <string name="tile_morning">Morning adhkār</string>
+    <string name="tile_evening">Evening adhkār</string>
+    <string name="tile_sleep">Before sleep</string>
+    <string name="sc_morning">Morning adhkār</string>
+    <string name="sc_evening">Evening adhkār</string>
+    <string name="sc_prayer">Prayer times</string>
+    <string name="sc_places">Other places</string>
+    <string name="sc_morning_short">Morning</string>
+    <string name="sc_evening_short">Evening</string>
+    <string name="sc_prayer_short">Prayer</string>
+    <string name="sc_places_short">Places</string>
 </resources>

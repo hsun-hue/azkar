@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- long-press the app's icon: straight to the morning or evening adhkār, the prayer times, or other places -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="morning"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_morning_short"
+        android:shortcutLongLabel="@string/sc_morning">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.hsunhue.azkar.debug"
+            android:targetClass="io.github.hsunhue.azkar.MainActivity">
+            <extra android:name="go" android:value="morning" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="evening"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_evening_short"
+        android:shortcutLongLabel="@string/sc_evening">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.hsunhue.azkar.debug"
+            android:targetClass="io.github.hsunhue.azkar.MainActivity">
+            <extra android:name="go" android:value="evening" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="prayer"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_prayer_short"
+        android:shortcutLongLabel="@string/sc_prayer">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.hsunhue.azkar.debug"
+            android:targetClass="io.github.hsunhue.azkar.MainActivity">
+            <extra android:name="tab" android:value="prayer" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="places"
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/sc_places_short"
+        android:shortcutLongLabel="@string/sc_places">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetPackage="io.github.hsunhue.azkar.debug"
+            android:targetClass="io.github.hsunhue.azkar.MainActivity">
+            <extra android:name="tab" android:value="places" />
+        </intent>
+    </shortcut>
+</shortcuts>

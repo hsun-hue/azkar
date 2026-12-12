@@ -188,3 +188,30 @@ html.app #session .shead .sp{display:none}
 /* ---------- small things ---------- */
 .linkish{background:none!important;border:0!important;padding:0!important;color:var(--teal)!important;font:inherit;text-decoration:underline;cursor:pointer}
 html.app #appNav .ic{width:52px}
+/* the Tasbīḥ counter is left to the fingers (the app follows along by listening); the Places tab takes its spot */
+html.app #btnTasbih{display:none!important}
+#placesView{display:flex;flex-direction:column;gap:.8rem}
+.plTitle{margin:.2rem 0 0;font-size:.78rem;letter-spacing:.06em;text-transform:uppercase;color:var(--gold);font-weight:600}
+#plFind{width:100%;box-sizing:border-box;padding:.8rem 1rem;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:1rem}
+#plHits{display:flex;flex-direction:column;gap:4px}
+.plHit{display:flex;justify-content:space-between;align-items:center;padding:.7rem .9rem;border-radius:12px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;text-align:start}
+.plHit small{color:var(--teal);font-weight:600}
+.plNone,.plEmpty{color:var(--dim);font-size:.9rem;margin:.2rem .2rem}
+.plEmpty:empty{display:none}
+#plList{display:flex;flex-direction:column;gap:.7rem}
+.plCard{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:.85rem .9rem .8rem}
+.plHead{display:flex;align-items:baseline;gap:.6rem}
+.plName{font-size:1.08rem;color:var(--ink)}
+.plClock{flex:1;color:var(--dim);font-size:.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plX{background:none;border:0;color:var(--dim);font-size:1.3rem;line-height:1;padding:.1rem .35rem}
+.plNext{display:flex;align-items:baseline;gap:.5rem;margin:.35rem 0 .6rem}
+.plNext span{color:var(--gold);font-weight:600}
+.plNext b{color:var(--ink);font-size:1.15rem}
+.plNext em{font-style:normal;color:var(--teal);font-size:.85rem;margin-inline-start:auto}
+.plRow{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.plCell{display:flex;flex-direction:column;align-items:center;gap:.15rem;padding:.4rem .1rem;border-radius:10px;border:1px solid transparent;min-width:0}
+.plCell span{font-size:.68rem;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.plCell b{font-size:.8rem;font-weight:600;color:var(--ink);white-space:nowrap}
+.plCell.past b{color:var(--dim);font-weight:500}
+.plCell.next{border-color:var(--teal);background:var(--teal-soft)}
+.plMeta{display:block;margin-top:.5rem;color:var(--dim);font-size:.72rem}

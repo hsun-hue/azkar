@@ -303,7 +303,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun goOf(i: Intent?): String? = i?.getStringExtra(EXTRA_GO)?.takeIf { Regex("^[a-z]{2,12}$").matches(it) }
-    private fun tabOf(i: Intent?): String? = i?.getStringExtra(EXTRA_TAB)?.takeIf { it in setOf("home", "prayer") }
+    private fun tabOf(i: Intent?): String? = i?.getStringExtra(EXTRA_TAB)?.takeIf { it in setOf("home", "prayer", "places") }
 
     override fun onResume() {
         super.onResume()

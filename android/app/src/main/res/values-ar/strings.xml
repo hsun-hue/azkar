@@ -16,4 +16,16 @@
     <string name="widget_open">افتحي التطبيق مرة لتظهر المواقيت</string>
     <string name="widget_mid">منتصف الليل</string>
     <string name="widget_third">الثلث الأخير</string>
+    <string name="tile_label">الأذكار</string>
+    <string name="tile_morning">أذكار الصباح</string>
+    <string name="tile_evening">أذكار المساء</string>
+    <string name="tile_sleep">أذكار النوم</string>
+    <string name="sc_morning">أذكار الصباح</string>
+    <string name="sc_evening">أذكار المساء</string>
+    <string name="sc_prayer">مواقيت الصلاة</string>
+    <string name="sc_places">مدن أخرى</string>
+    <string name="sc_morning_short">الصباح</string>
+    <string name="sc_evening_short">المساء</string>
+    <string name="sc_prayer_short">الصلاة</string>
+    <string name="sc_places_short">مدن</string>
 </resources>

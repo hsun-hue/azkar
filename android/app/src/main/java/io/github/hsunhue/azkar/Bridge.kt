@@ -27,6 +27,9 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun vibrate(pattern: String) = Haptics.vibrate(a, pattern)
     @JavascriptInterface fun keepScreenOn(on: Boolean) = ui { a.keepScreenOn(on) }
     @JavascriptInterface fun listening(on: Boolean, title: String, text: String, stop: String) = ui { a.setListening(on, title, text, stop) }
+    /** where the session is, for the notification while listening (a live update on the lock screen) */
+    @JavascriptInterface fun listenProgress(title: String, text: String, chip: String, done: Int, total: Int) =
+        ui { ListenService.progress(a, title, text, chip, done, total) }
     @JavascriptInterface fun saveFile(name: String, text: String) = ui { a.saveFile(name, text) }
     @JavascriptInterface fun share(json: String) = ui { a.share(json) }
     @JavascriptInterface fun setBars(r: Int, g: Int, b: Int) = ui { a.setBars(r, g, b) }
@@ -94,11 +97,30 @@ object Haptics {
             v.cancel()
             return
         }
-        val timings = LongArray(ms.size + 1)
-        ms.copyInto(timings, 1)
         try {
-            v.vibrate(VibrationEffect.createWaveform(timings, -1))
+            v.vibrate(crisp(v, ms) ?: VibrationEffect.createWaveform(LongArray(ms.size + 1).also { ms.copyInto(it, 1) }, -1))
         } catch (_: Exception) {
+        }
+    }
+
+    /** on phones with a fine vibration motor (the Pixel's): a count is one crisp click, a finished dhikr two clicks and a
+     *  firmer knock — easy to tell apart without looking. Anything else is played as the page asked. */
+    private fun crisp(v: Vibrator, ms: LongArray): VibrationEffect? {
+        if (Build.VERSION.SDK_INT < 30) return null
+        val C = VibrationEffect.Composition.PRIMITIVE_CLICK
+        val T = VibrationEffect.Composition.PRIMITIVE_THUD
+        return try {
+            when {
+                ms.size == 1 && ms[0] <= 30 && v.areAllPrimitivesSupported(C) ->
+                    VibrationEffect.startComposition().addPrimitive(C, 0.8f).compose()
+                ms.size >= 3 && v.areAllPrimitivesSupported(C, T) ->
+                    VibrationEffect.startComposition().addPrimitive(C, 1f).addPrimitive(C, 1f, 90).addPrimitive(T, 1f, 120).compose()
+                ms.size >= 3 && v.areAllPrimitivesSupported(C) ->
+                    VibrationEffect.startComposition().addPrimitive(C, 1f).addPrimitive(C, 1f, 90).addPrimitive(C, 1f, 120).compose()
+                else -> null
+            }
+        } catch (_: Exception) {
+            null
         }
     }
 

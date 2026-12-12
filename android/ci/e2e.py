@@ -119,8 +119,6 @@ def recording(p):
     return secs, lg, p.js("JSON.parse(AzkarNative.recSummary())")
 
 
-def tasbih_n(p):
-    return p.js("JSON.parse(localStorage.getItem(document.documentElement.lang === 'ar' ? 'azkar.ar.tasbih' : 'azkar.tasbih') || '{}').n || 0")
 
 
 def engine(p):
@@ -222,37 +220,40 @@ def main():
     time.sleep(1)
     check(p.js("document.getElementById('qiblaView').classList.contains('hidden') && !document.getElementById('home').classList.contains('hidden')"), "Back from the Qibla screen goes home")
 
-    # ---- Tasbīḥ: a tap counts when it lifts; Back closes it, even opened over the Prayer tab
+    # ---- Places (in the Tasbīḥ tab's spot): prayer times in cities you are not in, in their own time; Back goes home
     W, H = map(int, re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size")).groups())
-    p.js("__azTab('prayer')")
+    navs = p.js("[...document.querySelectorAll('#appNav button')].map(b => b.dataset.tab).join(',')")
+    tas = p.js("getComputedStyle(document.getElementById('btnTasbih')).display")
+    check(navs == "home,prayer,qibla,places,settings" and tas == "none", "the Tasbīḥ counter is gone; Places takes its tab", f"{navs} | card {tas}")
+    p.js("document.querySelector('#appNav [data-tab=places]').click()")
     time.sleep(0.8)
-    p.js("document.querySelector('#appNav [data-tab=tasbih]').click()")
-    time.sleep(1)
-    n0 = tasbih_n(p)
-    adb("shell", "input", "tap", str(W // 2), str(H // 2))
+    p.js("document.getElementById('plFind').value = 'makk'; document.getElementById('plFind').dispatchEvent(new Event('input'))")
+    time.sleep(0.5)
+    p.js("document.querySelector('.plHit').click()")
     time.sleep(0.8)
-    n1 = tasbih_n(p)
-    check(n1 == n0 + 1, "Tasbīḥ: a tap counts", f"{n0} -> {n1}")
-    shot("10_tasbih")
+    mk = p.js("__azPlaces.times('Makkah|SA')")
+    want = p.js("(() => { const r = __azPlaces.times('Makkah|SA'); return ['fajr','sunrise','dhuhr','asr','maghrib','isha'].map(k => __azPlaces.clock('Asia/Riyadh', new Date(r.t[k]))); })()")
+    check(p.js("__azPlaces.get()") == ["Makkah|SA"] and mk and mk["shown"] == want and mk["tz"] == "Asia/Riyadh",
+          "Places: Makkah found and kept, its six times shown in Makkah's own time", str(mk)[:300])
+    shot("10_places")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
-    st = p.js("[document.getElementById('tasbih').classList.contains('hidden'), !document.getElementById('prayerView').classList.contains('hidden')]")
-    check(st == [True, True], "Back closes the Tasbīḥ counter opened over the Prayer tab (which stays)", st)
-
-    # ---- the Back swipe with gesture navigation, as the app sees it: a touch from the screen's edge that Android takes
-    # back once it knows it is Back (ACTION_CANCEL), then Back itself. It must close the counter and not count.
-    p.js("document.querySelector('#appNav [data-tab=tasbih]').click()")
+    check(p.js("document.getElementById('placesView').classList.contains('hidden') && !document.getElementById('home').classList.contains('hidden')"),
+          "Back from Places goes home")
+    p.js("__azPlaces.set([])")
+    # ---- the Quick Settings tile and the icon's shortcuts
+    pk = adb("shell", "dumpsys", "package", PKG)
+    check("AdhkarTile" in pk and "BIND_QUICK_SETTINGS_TILE" in pk, "a Quick Settings tile for the adhkār", "")
+    tile = f"{PKG}/io.github.hsunhue.azkar.AdhkarTile"
+    adb("shell", "cmd", "statusbar", "add-tile", tile)
     time.sleep(1)
-    n2 = tasbih_n(p)
-    y = str(H // 2)
-    for act, x in (("DOWN", 1), ("MOVE", 20), ("MOVE", 45), ("CANCEL", 45)):
-        adb("shell", "input", "motionevent", act, str(x), y)
-    adb("shell", "input", "keyevent", "KEYCODE_BACK")
-    time.sleep(1.2)
-    n3 = tasbih_n(p)
-    st = p.js("[document.getElementById('tasbih').classList.contains('hidden'), !document.getElementById('prayerView').classList.contains('hidden')]")
-    check(st == [True, True] and n3 == n2, "the Back swipe (a touch from the edge that Android takes back) closes the Tasbīḥ counter without counting",
-          f"{st}, count {n2} -> {n3}")
+    adb("shell", "cmd", "statusbar", "click-tile", tile)
+    opened = p.wait("state.view === 'session'", 15)
+    adb("shell", "cmd", "statusbar", "collapse")
+    check(opened, "a tap on the tile opens the adhkār for now", p.js("[state.view, state.period]"))
+    p.js("show('home')")
+    sc = adb("shell", "dumpsys", "shortcut")
+    check(PKG in sc and "morning" in sc and "places" in sc, "the icon's long-press shortcuts (morning, evening, prayer times, places)", "")
     p.js("__azTab('home')")
     time.sleep(0.5)
     prefs = adb("shell", "run-as", PKG, "cat", "shared_prefs/azkar.xml")
@@ -421,6 +422,10 @@ def main():
         if count == "10":
             break
     check(count == "10", "al-ḥamdu lillāh ×10 counted with the screen OFF, by the phone's own listener", f"count {count} {ear_log()}")
+    nt = adb("shell", "dumpsys", "notification", "--noredact")
+    blk = next((x for x in nt.split("NotificationRecord(") if PKG in x and "android.text" in x and " done" in x), "")
+    check(bool(blk), "the listening notification follows the session (the dhikr, its count, how much is done)",
+          " ".join(l.strip() for l in blk.splitlines() if "android.title" in l or "android.text" in l or "romot" in l or "shortCritical" in l)[:400])
     adb("shell", "input", "keyevent", "KEYCODE_WAKEUP")
     time.sleep(1)
     adb("shell", "wm", "dismiss-keyguard")
