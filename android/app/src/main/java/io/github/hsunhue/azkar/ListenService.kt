@@ -92,7 +92,7 @@ class ListenService : Service() {
                     .setOnlyAlertOnce(true)
                     .setCategory(android.app.Notification.CATEGORY_PROGRESS)
                     .setForegroundServiceBehavior(android.app.Notification.FOREGROUND_SERVICE_IMMEDIATE)
-                    .setRequestPromotedOngoing(true)
+                    .addExtras(android.os.Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })   // a live update
                 if (l != null && l.total > 0) {
                     val max = l.total * 100
                     nb.setStyle(android.app.Notification.ProgressStyle()
