@@ -1,9 +1,9 @@
 {
- "version": "1.0.23",
- "versionCode": 23,
+ "version": "1.0.24",
+ "versionCode": 24,
  "branch": "release-apk",
- "file": "azkar-1.0.23.apk",
- "apk_sha256": "352cc8d3248a848ae0623b4e3ca6f2c07c8e0efeb80ec488cc4ed35d76a1cc24",
+ "file": "azkar-1.0.24.apk",
+ "apk_sha256": "e203fbd3b08567691d1ccb8722f5767aa34e45c2bc85320cf7500838cbfa55a7",
  "cert_sha256": "a4b322db4558570b618215b7bdc65ea5f818a83f15af1d66cf08f842e7585505",
- "upgrade_from": "azkar-1.0.21.apk"
+ "upgrade_from": "azkar-1.0.23.apk"
 }
