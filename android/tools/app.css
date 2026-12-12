@@ -215,3 +215,8 @@ html.app #btnTasbih{display:none!important}
 .plCell.past b{color:var(--dim);font-weight:500}
 .plCell.next{border-color:var(--teal);background:var(--teal-soft)}
 .plMeta{display:block;margin-top:.5rem;color:var(--dim);font-size:.72rem}
+.plNight{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:.45rem}
+.plNight span{display:flex;flex-direction:column;align-items:center;gap:.12rem;padding:.4rem .2rem;border-radius:10px;background:rgba(127,127,127,.07)}
+.plNight em{font-style:normal;font-size:.68rem;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.plNight b{font-size:.82rem;font-weight:600;color:var(--ink)}
+.plNight span.now em,.plNight span.now b{color:var(--teal)}

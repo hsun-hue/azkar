@@ -203,7 +203,10 @@
     const keys = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
     let next = keys.find((k) => k !== "sunrise" && t[k] > now), nt = next ? t[next] : null;
     if (!next) { next = "fajr"; nt = prayerTimes(new Date(z.y, z.m - 1, z.d + 1), s).fajr; }
-    return { z, t, next, nt, fri: z.wd === "Fri", hanafi: m.asr === 2 };
+    // the night there: from Maghrib to the next Fajr (before Fajr, still last night's)
+    const night = now < t.fajr ? [prayerTimes(new Date(z.y, z.m - 1, z.d - 1), s).maghrib, t.fajr] : [t.maghrib, prayerTimes(new Date(z.y, z.m - 1, z.d + 1), s).fajr];
+    const span = +night[1] - +night[0], mid = new Date(+night[0] + span / 2), third = new Date(+night[0] + (2 * span) / 3);
+    return { z, t, next, nt, fri: z.wd === "Fri", hanafi: m.asr === 2, mid, third, inThird: now >= third && now < night[1] };
   }
   const plv = mk("section", "hidden"); plv.id = "placesView";
   plv.innerHTML = `<h3 class="plTitle"></h3><input id="plFind" type="search" autocomplete="off" enterkeyhint="search"><div id="plHits"></div><div id="plList"></div><p class="plEmpty" id="plEmpty"></p>`;
@@ -245,13 +248,17 @@
         cell.append(mk("span", null, nameOf(k, r.fri)), mk("b", null, zclock(c[5], r.t[k])));
         row.append(cell);
       }
-      card.append(head, nx, row);
+      const nt2 = mk("div", "plNight");
+      const a1 = mk("span"); a1.append(mk("em", null, L.mid), mk("b", null, zclock(c[5], r.mid)));
+      const a2 = mk("span", r.inThird ? "now" : ""); a2.append(mk("em", null, L.third), mk("b", null, zclock(c[5], r.third)));
+      nt2.append(a1, a2);
+      card.append(head, nx, row, nt2);
       if (r.hanafi) card.append(mk("small", "plMeta", PL.hanafi));
       list.append(card);
     }
   }
   function plIn(ms) { const m = Math.max(0, Math.round(ms / 60000)), h = Math.floor(m / 60); return AR ? `${L.until} ${h ? `${h} س ${pad2(m % 60)} د` : `${m} د`}` : `${L.until} ${h ? `${h}h ${pad2(m % 60)}m` : `${m} min`}`; }
-  window.__azPlaces = { get: plGet, set: (a) => { plSet(a); renderPlaces(); }, times: (key) => { const c = cityOf(key); if (!c) return null; const r = cityTimes(c, new Date()); return { tz: c[5], next: r.next, t: Object.fromEntries(Object.entries(r.t).map(([k, v]) => [k, +v])), shown: [...document.querySelectorAll(`.plCard[data-key="${key}"] .plCell b`)].map((b) => b.textContent) }; }, clock: zclock };
+  window.__azPlaces = { get: plGet, set: (a) => { plSet(a); renderPlaces(); }, times: (key) => { const c = cityOf(key); if (!c) return null; const r = cityTimes(c, new Date()); return { tz: c[5], next: r.next, mid: +r.mid, third: +r.third, night: [...document.querySelectorAll(`.plCard[data-key="${key}"] .plNight b`)].map((b) => b.textContent), t: Object.fromEntries(Object.entries(r.t).map(([k, v]) => [k, +v])), shown: [...document.querySelectorAll(`.plCard[data-key="${key}"] .plCell b`)].map((b) => b.textContent) }; }, clock: zclock };
   $id("pvMeta").onclick = () => { tick(); tab("settings"); setTimeout(() => { const g = $id("btnGeo"); if (g) g.scrollIntoView({ block: "center" }); }, 250); };
 
   let cur = "home", pvTimer = 0;

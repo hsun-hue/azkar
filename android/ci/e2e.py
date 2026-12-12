@@ -235,6 +235,9 @@ def main():
     want = p.js("(() => { const r = __azPlaces.times('Makkah|SA'); return ['fajr','sunrise','dhuhr','asr','maghrib','isha'].map(k => __azPlaces.clock('Asia/Riyadh', new Date(r.t[k]))); })()")
     check(p.js("__azPlaces.get()") == ["Makkah|SA"] and mk and mk["shown"] == want and mk["tz"] == "Asia/Riyadh",
           "Places: Makkah found and kept, its six times shown in Makkah's own time", str(mk)[:300])
+    nwant = p.js("(() => { const r = __azPlaces.times('Makkah|SA'); return [__azPlaces.clock('Asia/Riyadh', new Date(r.mid)), __azPlaces.clock('Asia/Riyadh', new Date(r.third))]; })()")
+    check(mk and mk["night"] == nwant and mk["mid"] < mk["third"],
+          "Places: the night's middle and last third in Makkah, in Makkah's time", f"{mk and mk['night']} vs {nwant}")
     shot("10_places")
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)

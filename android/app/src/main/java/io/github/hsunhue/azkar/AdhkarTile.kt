@@ -26,6 +26,22 @@ class AdhkarTile : TileService() {
         })
         t.state = Tile.STATE_INACTIVE
         t.updateTile()
+        warm()
+    }
+
+    /** while the shade is open, have Android load its web engine, so a tap opens the app sooner */
+    private fun warm() {
+        if (warmed) return
+        warmed = true
+        try {
+            android.webkit.WebSettings.getDefaultUserAgent(applicationContext)
+        } catch (e: Throwable) {
+            Log.w("AzkarTile", "warm: $e")
+        }
+    }
+
+    companion object {
+        @Volatile private var warmed = false
     }
 
     private fun period(): String = try {
