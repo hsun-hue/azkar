@@ -1,0 +1,65 @@
+PASS the app opens its page in the WebView
+PASS the phone's side is there; no service worker
+PASS the phone's own listener ready after the first-run download of its 8-bit model (73 MB) — 10s, notes ['Starting the listener…', 'Downloading the listener (one time)', 'Starting the listener…'], error None, int8, ['16:28:44.995ready in 11670 ms, int8, 1 threads, letters ءابتثجحخدذرزسشصضطظعغفقكلمنهويۥۦ']
+PASS the 8-bit model kept in the app's own files (no full model needed); the page never asked for it — total 71008 | -rw------- 1 u0_a192 u0_a192 72705392 2026-12-18 16:28 zipformer_p_arabic_v3.1.int8.onnx ['16:28:33.450asked for zipformer_p_arabic_v3.1.int8.onnx (AzkarEarLoad)', '16:28:36.537downloading zipformer_p_arabic_v3.1.int8.onnx to zipformer_p_arabic_v3.1.int8.onnx.55776443265.tmp', '16:28:42.885kept zipformer_p_arabic_v3.1.int8.onnx (72705392 bytes, SHA-256 checked)']
+PASS kept model matches its SHA-256 (worked out on the phone) — ['int8:31755836528d'] ['16:28:33.450asked for zipformer_p_arabic_v3.1.int8.onnx (AzkarEarLoad)', '16:28:36.537downloading zipformer_p_arabic_v3.1.int8.onnx to zipformer_p_arabic_v3.1.int8.onnx.55776443265.tmp', '16:28:42.885kept zipformer_p_arabic_v3.1.int8.onnx (72705392 bytes, SHA-256 checked)']
+PASS ONNX Runtime's usage telemetry is not in the app and never starts — []
+PASS app shell: app bar (Hijri date, next prayer) and bottom bar — ['9 Rajab 1448 AH', 'Maghrib 4:30 PMin 2 min']
+PASS Prayer screen: Hijri date, sun path, next prayer with a live countdown, the times with Zawāl — ['9 Rajab 1448 AH', 'Maghrib', '0:01:42', 7, True]
+PASS Zawāl, and the times without voluntary prayer (after sunrise, Zawāl, before sunset) — ['11:42 – 11:52 AM', '7:14 – 7:29 AM', '11:42 – 11:52 AM', '4:15 – 4:30 PM']
+PASS a place guessed from the time zone is named, with Use my location — Prayer times are for New York, guessed from your phone's time zone.
+
+Use my location
+Keep New York
+PASS Use my location: the phone's own location (Sandy Springs) sets the prayer times' place — ['Atlanta', 33.9304, -84.3733]
+PASS Back from the Prayer screen goes home
+PASS Qibla: 52° from true north at Sandy Springs, the dial turned by the phone's compass — ['52°', 354.2, 'Turn right 58°', 'Keep the phone away from metal, magnets and earbuds.']
+PASS Back from the Qibla screen goes home
+PASS the Tasbīḥ counter is gone; Places takes its tab — home,prayer,qibla,places,settings | card none
+PASS Places: Makkah found and kept, its six times shown in Makkah's own time — {'tz': 'Asia/Riyadh', 'next': 'fajr', 'mid': 1797626196434, 'third': 1797633284965, 'night': ['11:36 PM', '1:34 AM'], 't': {'fajr': 1797647462027, 'sunrise': 1797652364463, 'dhuhr': 1797671861738, 'asr': 1797682906854, 'maghrib': 1797691358040, 'isha': 1797696758040}, 'shown': ['5:31 AM', '6:52 AM',
+PASS Places: the night's middle and last third in Makkah, in Makkah's time — ['11:36 PM', '1:34 AM'] vs ['11:36 PM', '1:34 AM']
+PASS Back from Places goes home
+PASS only adhkār the muḥaddithūn graded ṣaḥīḥ or ḥasan, unless asked — [64, True, 17, 1]
+PASS the Sunnah fasts reminded the evening before, when switched on — Sun 20 Dec 23:32 Tomorrow: Monday | Mon 21 Dec 23:32 Tomorrow: one of the white days | Tue 22 Dec 23:33 Tomorrow: one of the white days | Wed 23 Dec 23:33 Tomorrow: one of the white days, Thursday
+PASS no fasting reminders once switched off
+PASS a Quick Settings tile for the adhkār
+PASS a tap on the tile opens the adhkār for now — ['session', 'evening']
+PASS the icon's long-press shortcuts (morning, evening, prayer times, places)
+PASS widget data handed to the phone — 100800 bytes of prefs
+PASS widgets draw on the phone (prayer times, today's adhkār) — OK Prayer times · 4×3: 9 Rajab 1448 AH | Fri, Dec 18 | Atlanta | Maghrib | 5:31 PM | 1:01:49 | Fajr | 6:22 | Sunrise | 7:37 | Jumuʿah | 12:34 | ʿAṣr | 3:13 | Maghrib | 5:31 | ʿIshāʾ | 6:45 | Middle of the night | 11:57 PM | Last third | 2:05 AM | After prayer | 0/5 | Morning | 0/17 | Evening | 0/17 | Before sleep | 0/16 ¶ OK Prayer times · 4×2: 9 Rajab 1448 AH | Fri, Dec 18 | Maghrib | 5:31 PM | 1:01:49 | Fajr | 6:22 | Sunrise | 7:37 | Jumuʿah | 12:34 | ʿAṣr | 3:13 | Maghrib | 5:31 | ʿIshāʾ | 6:45 ¶ OK Prayer times · 2×1: Maghrib 5:31 PM | 1:01:49 | 9 Rajab 1448 AH ¶ OK Today's adhkār · 4×1: A
+PASS the prayer widget at four by three: the place, the night's middle and last third, and today's adhkār — OK Prayer times · 4×3: 9 Rajab 1448 AH | Fri, Dec 18 | Atlanta | Maghrib | 5:31 PM | 1:01:49 | Fajr | 6:22 | Sunrise | 7:37 | Jumuʿah | 12:34 | ʿAṣr | 3:13 | Maghrib | 5:31 | ʿIshāʾ | 6:45 | Middle of the night | 11:57 PM | Last third | 2:05 AM | After prayer | 0/5 | Morning | 0/17 | Evening | 0/17 | Before sleep | 0/16
+PASS nothing in the widgets cut off, even at the smallest each layout is shown; the night's and the adhkār's names whole — SIZES large 123.0 dp, four by three 235.0 dp, text scale 1.0 | [] | ['SHORTENED Prayer times · 4×3: w_n2', 'SHORTENED Prayer times · 4×3, the smallest it is shown: w_n2']
+PASS widget after Maghrib shows the next Hijri day — ['9 Rajab 1448 AH', '10 Rajab 1448 AH'] | OK Prayer times · 4×2: 10 Rajab 1448 AH | Fri, Dec 18 | ʿIshāʾ | 6:45 PM | 1:04:20 | Fajr | 6:22 | Sunrise | 7:37 | Jumuʿah | 12:34 | ʿAṣr | 3:13 | Maghrib | 5:31 | ʿIshāʾ | 6:45
+PASS notification permission seen by the page
+PASS a notification set for each prayer's time (the next 30 days) — 147 prayer-time items
+PASS a prayer-time notification arrives, on its own channel (its sound can be an adhān) — NotificationRecord(0x08fecd7f: pkg=io.github.hsunhue.azkar.debug user=UserHandle{0} id=1 tag=azkar-adhan_dhuhr importance=4 key=0|io.github.hsunhue.azkar.debug|1|azkar-adhan_dhuhr|10192: Notification(
+PASS next reminder set in Android's alarm clock — RTC_WAKEUP #18: Alarm{2bc64e type 0 origWhen 1797633068481 whenElapsed 3807721 io.github.hsunhue.azkar.debug} | operation=PendingIntent{763636f: PendingIntentRecord{477587c io.github.hsunhue.azkar.debug broadcastIntent}} | +9ms running, 1 wakeups, 1 alarms: u0a192:io.github.hsunhue.azkar.debug
+PASS Settings shows the next reminder — On — next: Maghrib, 5:41 PM. The phone sets these reminders itself; nothing leaves it.
+PASS test reminder arrives as a notification (through the alarm)
+PASS Back button closes Settings
+PASS following the location: moved to Jeddah, the phone sets the place (with Umm al-Qura), the widget's times and the prayer notifications itself — {"on":true,"perm":"always","place":{"place":"Atlanta","lat":33.9304,"lng":-84.37 | {'place': 'Jeddah', 'lat': 21.4858, 'lng': 39.1925, 'fajr_angle': 18.5, 'isha_angle': -90, 'asr_factor': 1, 't': 1797629393383, 'auto': True} | widget Jeddah ['9:33 PM', '10:54 PM', '4:19 AM', '7:23 AM', '9:44 AM', '11:14 AM'] | first adhān adhan_fajr 9:33 PM · Jeddah
+PASS the page takes the place the phone moved to — ['Jeddah', 21.4858, -90]
+PASS Settings → Prayer times: Follow my location, on, with where the times are for — [True, 'On — the times follow you, even with the app closed. Now: Jeddah (1 min ago).']
+PASS following off; the place set back as it was — Atlanta
+PASS session open on al-ḥamdu lillāh
+PASS listening started — Phone listener
+PASS listening service in the foreground (microphone) — isForeground=true foregroundId=7 types=00000080 foregroundNoti=Notification(channel=listening shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x6a color=0xffd9b56a category=service groupKey=silent actions=1 vis=PRIVATE)
+PASS screen off — mWakefulness=Asleep
+PASS wake lock held while listening — PARTIAL_WAKE_LOCK              'azkar:listening' ACQ=-3s100ms (uid=10192 pid=4663)
+PASS al-ḥamdu lillāh ×10 counted with the screen OFF, by the phone's own listener — count 10 ['16:28:44.995ready in 11670 ms, int8, 1 threads, letters ءابتثجحخدذرزسشصضطظعغفقكلمنهويۥۦ']
+PASS the listening notification follows the session (the dhikr, its count, how much is done) — android.title=String (Al-ḥamdu lillāh ×33) android.text=String (10 of 33 · 0 of 14 done)
+PASS listening service gone once listening stops
+PASS the session's recording kept: the phone's audio and a log of the 10 counts — 27.3 s of audio, voice counts 10, ['dhikr', 'end', 'heard', 'perf', 'pos', 'start', 'voice'], phone/new, {'count': 1, 'bytes': 879662, 'minutes': 0.455}, model per 0.48 s: {'t': 27.3, 'type': 'perf', 'chunks': 56, 'ms': 39.2, 'threads': 1, 'model': 'int8'}
+PASS Back from a session goes home
+PASS the page's own listener ready (its full model downloaded for it) — 32.9s, notes ['Loading the listener…', 'Downloading the listener (one time)'], error None, log ['16:28:33.450asked for zipformer_p_arabic_v3.1.int8.onnx (AzkarEarLoad)', '16:28:36.537downloading zipformer_p_arabic_v3.1.int8.onnx to zipformer_p_arabic_v3.1.int8.onnx.55776443265.tmp', '16:28:42.885kept zipformer_p_arabic_v3.1.int8.onnx (72705392 bytes, SHA-256 checked)', '16:30:39.030asked for zipformer_p_arabic_v3.1.onnx.part0 (ThreadPoolForeg)', '16:30:43.191downloading zipformer_p_arabic_v3.1.onnx.part0 to zipformer_p_arabic_v3.1.onnx.part0.182428748674.tmp', '16:30:50.922kept zipformer_p_ara
+PASS al-ḥamdu lillāh ×10 counted by the page's own listener, as before — count 10, recording 25.1 s, page/old
+PASS reminder alarm set again after an update
+PASS kept model still matches before the cold start — ['int8:31755836528d']
+PASS cold start: the phone's listener ready from its own files (8-bit), no download — 1.0s, notes ['Starting the listener…'], error None, int8, log [] ['16:31:55.301ready in 1865 ms, int8, 1 threads, letters ءابتثجحخدذرزسشصضطظعغفقكلمنهويۥۦ']
+PASS Arabic edition opens
+PASS Arabic listener ready — 0.0s, notes [], error None, log []
+PASS Arabic side uses the place set on the English side — ['33.930', '33.930', 'Atlanta']
+PASS test set-up: the kept 8-bit model damaged on purpose — ['int8:355295221dbb']
+PASS a damaged kept model is noticed and removed, the listener still starts, and the model comes down again — 3.0s, fp32, notes ['Starting the listener…'], error None, sums ['int8:31755836528d'], log ['16:32:06.536zipformer_p_arabic_v3.1.int8.onnx on the phone does not match its SHA-256; removed, to be downloaded again', '16:32:08.256kept the model as one file (262977606 bytes, SHA-256 checked); parts removed', '16:32:08.280asked for zipformer_p_arabic_v3.1.int8.onnx (AzkarEarSmall)', '16:32:10.924downloading zipformer_p_arabic_v3.1.int8.onnx to zipformer_p_arabic_v3.1.int8.onnx.270124797673.tmp', '16:32:13.897kept zipformer_p_arabic_v3.1.int8.onnx (72705392 bytes, SHA-256 checked)'] ['16:32:09.493rea
+
+60 of 60 passed

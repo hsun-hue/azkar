@@ -1,0 +1,49 @@
+12-18 16:28:31.586 I/ActivityManager(  521): Start proc 4663:io.github.hsunhue.azkar.debug/u0a192 for next-top-activity {io.github.hsunhue.azkar.debug/io.github.hsunhue.azkar.MainActivity}
+12-18 16:28:32.039 I/ActivityManager(  521): Start proc 4719:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0ai9000 for  {io.github.hsunhue.azkar.debug/org.chromium.content.app.SandboxedProcessService0:0}
+12-18 16:28:32.244 I/cr_WebViewApkApp( 4719): Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-18 16:28:32.295 I/ActivityManager(  521): Start proc 4764:com.google.android.webview:webview_apk/u0a135 for service {com.google.android.webview/org.chromium.android_webview.nonembedded.AwComponentUpdateService}
+12-18 16:28:33.068 W/cr_AWNetworkFetcherTask( 4764): 	at org.chromium.android_webview.nonembedded.NetworkFetcherTask.download(chromium-TrichromeWebViewGoogle6432.apk-stable-567263637:48)
+12-18 16:28:33.450 I/AzkarModel( 4663): asked for zipformer_p_arabic_v3.1.int8.onnx (AzkarEarLoad)
+12-18 16:28:36.537 I/AzkarModel( 4663): downloading zipformer_p_arabic_v3.1.int8.onnx to zipformer_p_arabic_v3.1.int8.onnx.55776443265.tmp
+12-18 16:28:38.373 I/cr_CronetUrlRequestContext( 4092): destroyNativeStreamLocked org.chromium.net.impl.CronetBidirectionalStream@77fbf51
+12-18 16:28:42.885 I/AzkarModel( 4663): kept zipformer_p_arabic_v3.1.int8.onnx (72705392 bytes, SHA-256 checked)
+12-18 16:28:44.995 I/AzkarEar( 4663): ready in 11670 ms, int8, 1 threads, letters ءابتثجحخدذرزسشصضطظعغفقكلمنهويۥۦ
+12-18 16:29:53.384 I/AzkarPlace( 4663): moved 11436.5 km (test): now Jeddah 21.4858,39.1925
+12-18 16:29:53.591 I/AzkarPlace( 4663): named the place: Jeddah
+12-18 16:30:12.000 I/chromium( 4719): [INFO:audio_latency.cc(179)] audioHardwareBufferSize = 4360
+12-18 16:30:38.967 I/AzkarEar( 4663): released
+12-18 16:30:39.030 I/AzkarModel( 4663): asked for zipformer_p_arabic_v3.1.onnx.part0 (ThreadPoolForeg)
+12-18 16:30:43.191 I/AzkarModel( 4663): downloading zipformer_p_arabic_v3.1.onnx.part0 to zipformer_p_arabic_v3.1.onnx.part0.182428748674.tmp
+12-18 16:30:50.922 I/AzkarModel( 4663): kept zipformer_p_arabic_v3.1.onnx.part0 (94371840 bytes, SHA-256 checked)
+12-18 16:30:51.028 I/AzkarModel( 4663): asked for zipformer_p_arabic_v3.1.onnx.part1 (ThreadPoolForeg)
+12-18 16:30:56.406 I/AzkarModel( 4663): downloading zipformer_p_arabic_v3.1.onnx.part1 to zipformer_p_arabic_v3.1.onnx.part1.195644792006.tmp
+12-18 16:31:03.947 I/AzkarModel( 4663): kept zipformer_p_arabic_v3.1.onnx.part1 (94371840 bytes, SHA-256 checked)
+12-18 16:31:04.033 I/AzkarModel( 4663): asked for zipformer_p_arabic_v3.1.onnx.part2 (ThreadPoolForeg)
+12-18 16:31:07.512 I/AzkarModel( 4663): downloading zipformer_p_arabic_v3.1.onnx.part2 to zipformer_p_arabic_v3.1.onnx.part2.206749365882.tmp
+12-18 16:31:13.553 I/AzkarModel( 4663): kept zipformer_p_arabic_v3.1.onnx.part2 (74233926 bytes, SHA-256 checked)
+12-18 16:31:19.783 I/chromium( 4719): [INFO:audio_latency.cc(179)] audioHardwareBufferSize = 4360
+12-18 16:31:19.863 I/chromium( 4719): [INFO:audio_latency.cc(179)] audioHardwareBufferSize = 4360
+12-18 16:31:27.194 I/chromium( 4719): [INFO:audio_latency.cc(179)] audioHardwareBufferSize = 4360
+12-18 16:31:48.301 I/ActivityManager(  521): Killing 4663:io.github.hsunhue.azkar.debug/u0a192 (adj 0): stop io.github.hsunhue.azkar.debug due to installPackageLI
+12-18 16:31:48.411 W/ActivityManager(  521): Exception when unbinding service io.github.hsunhue.azkar.debug/org.chromium.content.app.SandboxedProcessService0:0
+12-18 16:31:48.413 I/ActivityManager(  521): Killing 4719:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a192i0 (adj 900): isolated not needed
+12-18 16:31:48.415 W/ActivityTaskManager(  521): Force removing ActivityRecord{5546d69 u0 io.github.hsunhue.azkar.debug/io.github.hsunhue.azkar.MainActivity t8 f}}: app died, no saved state
+12-18 16:31:48.909 I/ActivityManager(  521): Start proc 6321:io.github.hsunhue.azkar.debug/u0a192 for broadcast {io.github.hsunhue.azkar.debug/io.github.hsunhue.azkar.BootReceiver}
+12-18 16:31:52.605 I/ActivityManager(  521): Killing 6321:io.github.hsunhue.azkar.debug/u0a192 (adj 905): stop io.github.hsunhue.azkar.debug due to from pid 6392
+12-18 16:31:52.830 I/ActivityManager(  521): Start proc 6404:io.github.hsunhue.azkar.debug/u0a192 for next-top-activity {io.github.hsunhue.azkar.debug/io.github.hsunhue.azkar.MainActivity}
+12-18 16:31:53.076 I/ActivityManager(  521): Start proc 6439:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i1 for  {io.github.hsunhue.azkar.debug/org.chromium.content.app.SandboxedProcessService0:0}
+12-18 16:31:53.089 I/cr_WebViewApkApp( 6439): Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-18 16:31:55.301 I/AzkarEar( 6404): ready in 1865 ms, int8, 1 threads, letters ءابتثجحخدذرزسشصضطظعغفقكلمنهويۥۦ
+12-18 16:32:05.412 I/ActivityManager(  521): Killing 6404:io.github.hsunhue.azkar.debug/u0a192 (adj 0): stop io.github.hsunhue.azkar.debug due to from pid 6535
+12-18 16:32:05.412 I/ActivityManager(  521): Killing 6439:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0a192i1 (adj 0): isolated not needed
+12-18 16:32:05.413 W/ActivityTaskManager(  521): Force removing ActivityRecord{3490689 u0 io.github.hsunhue.azkar.debug/io.github.hsunhue.azkar.MainActivity t9 f}}: app died, no saved state
+12-18 16:32:05.781 I/ActivityManager(  521): Start proc 6559:io.github.hsunhue.azkar.debug/u0a192 for next-top-activity {io.github.hsunhue.azkar.debug/io.github.hsunhue.azkar.MainActivity}
+12-18 16:32:05.991 I/ActivityManager(  521): Start proc 6593:com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0/u0i2 for  {io.github.hsunhue.azkar.debug/org.chromium.content.app.SandboxedProcessService0:0}
+12-18 16:32:05.998 I/cr_WebViewApkApp( 6593): Launched version=113.0.5672.136 minSdkVersion=29 isBundle=false processName=com.google.android.webview:sandboxed_process0:org.chromium.content.app.SandboxedProcessService0:0
+12-18 16:32:06.536 W/AzkarModel( 6559): zipformer_p_arabic_v3.1.int8.onnx on the phone does not match its SHA-256; removed, to be downloaded again
+12-18 16:32:08.256 I/AzkarModel( 6559): kept the model as one file (262977606 bytes, SHA-256 checked); parts removed
+12-18 16:32:08.280 I/AzkarModel( 6559): asked for zipformer_p_arabic_v3.1.int8.onnx (AzkarEarSmall)
+12-18 16:32:09.493 I/AzkarEar( 6559): ready in 3169 ms, fp32, 1 threads, letters ءابتثجحخدذرزسشصضطظعغفقكلمنهويۥۦ
+12-18 16:32:10.924 I/AzkarModel( 6559): downloading zipformer_p_arabic_v3.1.int8.onnx to zipformer_p_arabic_v3.1.int8.onnx.270124797673.tmp
+12-18 16:32:13.897 I/AzkarModel( 6559): kept zipformer_p_arabic_v3.1.int8.onnx (72705392 bytes, SHA-256 checked)
+12-18 16:32:13.897 I/AzkarEar( 6559): small model kept, for the next start
