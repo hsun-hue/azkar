@@ -1,0 +1,1 @@
+    topResumedActivity=ActivityRecord{6bc3c63 u0 io.github.hsunhue.azkar/.MainActivity t9}

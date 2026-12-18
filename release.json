@@ -1,0 +1,9 @@
+{
+ "version": "1.0.25",
+ "versionCode": 25,
+ "branch": "release-apk",
+ "file": "azkar-1.0.25.apk",
+ "apk_sha256": "959952f305d8a4c92712cd7bea32667899764f41ebe5b680d9a29864fc7b8c71",
+ "cert_sha256": "a4b322db4558570b618215b7bdc65ea5f818a83f15af1d66cf08f842e7585505",
+ "upgrade_from": "azkar-1.0.24.apk"
+}

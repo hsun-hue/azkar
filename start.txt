@@ -1,0 +1,7 @@
+Starting: Intent { cmp=io.github.hsunhue.azkar/.MainActivity }
+Status: ok
+LaunchState: COLD
+Activity: io.github.hsunhue.azkar/.MainActivity
+TotalTime: 634
+WaitTime: 647
+Complete
