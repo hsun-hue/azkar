@@ -477,6 +477,7 @@ html.focus .reader .rtitle .tag, html.focus .legend, html.focus .tjd, html.focus
   <label class="chk"><input type="checkbox" id="sTrans"> Show translation</label>
   <label class="chk"><input type="checkbox" id="sSound"> Soft tick on each count, chime when one is complete</label>
   <label class="chk"><input type="checkbox" id="sHaptic"> Vibrate on each count (a longer buzz when one is complete)</label>
+  <label class="chk"><input type="checkbox" id="sWeak"> Also show adhkār that some scholars graded weak (marked ⚠ or ⚖)</label>
   <div id="remindSec" class="hidden">
   <h4>Reminders</h4>
   <label class="chk"><input type="checkbox" id="sRemind"> Remind me after each prayer — with the morning adhkār after Fajr and the evening adhkār after ʿAṣr</label>
@@ -800,7 +801,9 @@ const finale = () => tone([523, 659, 784], 0.6, 0.05);
 // "both" = morning and evening; "prayer" = after every prayer, "prayer_fm" = after Fajr and Maghrib, "prayer_fajr" = after Fajr
 const inPeriod = (z, per) => z.period === per || (z.period === "both" && (per === "morning" || per === "evening"))
   || (PRAYERS.includes(per) && (z.period === "prayer" || (z.period === "prayer_fm" && (per === "fajr" || per === "maghrib")) || (z.period === "prayer_fajr" && per === "fajr")));
-const itemsOf = (period) => state.azkar.filter((z) => inPeriod(z, period));
+// only what the muḥaddithūn graded ṣaḥīḥ or ḥasan, unless asked for the rest (your own additions always show)
+const shownGrade = (z) => z.id.startsWith("custom_") || ["sahih", "hasan"].includes((z.grade || {}).level) || pref("weak", false);
+const itemsOf = (period) => state.azkar.filter((z) => inPeriod(z, period) && shownGrade(z));
 const PERIOD_NAME = { morning: "Morning adhkar", evening: "Evening adhkar", sleep: "Before sleep",
   fajr: "After Fajr", dhuhr: "After Dhuhr", asr: "After ʿAṣr", maghrib: "After Maghrib", isha: "After ʿIshāʾ" };
 const PRAYER_DOT = "After prayer";
@@ -1355,7 +1358,7 @@ function openSettings() {
   const s = state.settings;
   $("sEngine").value = s.engine || "local"; $("sTol").value = String(s.tolerance ?? 0.3);
   $("sAutoMic").checked = pref("automic", true); $("sHints").checked = !!s.hints;
-  $("sTajweed").checked = pref("tajweed", true); $("sTrans").checked = pref("trans", true); $("sSound").checked = pref("sound", true); $("sHaptic").checked = pref("haptic", true);
+  $("sTajweed").checked = pref("tajweed", true); $("sTrans").checked = pref("trans", true); $("sSound").checked = pref("sound", true); $("sHaptic").checked = pref("haptic", true); $("sWeak").checked = pref("weak", false);
   $("sPlace").value = s.place || ""; $("sLat").value = s.lat; $("sLng").value = s.lng;
   const pair0 = `${s.fajr_angle}/${s.isha_angle}`, pair = pair0 === "18.5/18.5" ? "18.5/-90" : pair0; $("sFajr").value = [...$("sFajr").options].some((o) => o.value === pair) ? pair : "15/15";
   $("sAsr").value = String(s.asr_factor || 1); $("sAuto").checked = !!s.auto_period;
@@ -1385,16 +1388,17 @@ function setupPlaceSearch() {
   $("btnGeo").onclick = () => {
     if (!navigator.geolocation) { $("geoNote").textContent = "Location isn't available here — find your city instead."; return; }
     $("geoNote").textContent = "Finding you…";
-    navigator.geolocation.getCurrentPosition((p) => {
+    navigator.geolocation.getCurrentPosition(async (p) => {
       const { latitude: la, longitude: lo } = p.coords, n = nearestCity(la, lo);
-      fillPlace(n && n.d < 60 ? CITY_NAME(n.c) : "My location", la, lo, n && n.d < 500 ? n.c[2] : null);
+      const town = window.azTownName ? await window.azTownName(la, lo) : null;   // the app: the town's own name
+      fillPlace(town || (n && n.d < 60 ? CITY_NAME(n.c) : "My location"), la, lo, n && n.d < 500 ? n.c[2] : null);
       $("geoNote").textContent = "✓ " + $("sPlace").value + " — check the method below, then Save";
     }, () => { $("geoNote").textContent = "Couldn't get your location — find your city instead."; }, { timeout: 15000, maximumAge: 3600000 });
   };
 }
 async function saveSettings() {
   const [fa, ia] = $("sFajr").value.split("/").map(Number);
-  setPref("automic", $("sAutoMic").checked); setPref("tajweed", $("sTajweed").checked); setPref("trans", $("sTrans").checked); setPref("sound", $("sSound").checked); setPref("haptic", $("sHaptic").checked);
+  setPref("automic", $("sAutoMic").checked); setPref("tajweed", $("sTajweed").checked); setPref("trans", $("sTrans").checked); setPref("sound", $("sSound").checked); setPref("haptic", $("sHaptic").checked); setPref("weak", $("sWeak").checked);
   setPref("mic", $("sMic").value);
   document.documentElement.classList.toggle("tj", $("sTajweed").checked);
   const body = { engine: $("sEngine").value, tolerance: Number($("sTol").value), hints: $("sHints").checked,

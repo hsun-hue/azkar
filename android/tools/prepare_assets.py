@@ -41,6 +41,11 @@ EDITIONS = {
             "adhanSwitch": '"Notify me as each prayer\'s time comes in"',
             "adhanSoundNote": '"Its sound can be an adhān you have on the phone:"',
             "adhanSound": '"choose the sound"',
+            "fastSwitch": '"Remind me of the Sunnah fasts, the evening before"',
+            "fastNote": '"An hour after Maghrib: Mondays and Thursdays (al-Tirmidhī 747), the 13th–15th of each month (al-Tirmidhī 761), ʿArafah, and ʿĀshūrāʾ with the 9th (Muslim 1162, 1134). Never in Ramadan, on the Eids or the days of Tashrīq."',
+            "fastTitle": "(why) => `Tomorrow: ${why}`",
+            "fastBody": '"A Sunnah fast, inshallah — make your intention and have suḥūr."',
+            "fastWhy": '{ mon: "Monday", thu: "Thursday", white: "one of the white days", arafah: "the Day of ʿArafah", ashura: "ʿĀshūrāʾ", tasua: "the 9th of Muḥarram" }',
         },
     },
     "ar": {
@@ -65,6 +70,11 @@ EDITIONS = {
             "adhanSwitch": '"نبّهيني عند دخول وقت كل صلاة"',
             "adhanSoundNote": '"يمكن أن يكون صوته أذانًا على هاتفك:"',
             "adhanSound": '"اختاري الصوت"',
+            "fastSwitch": '"ذكّريني بصيام السنة في الليلة التي قبله"',
+            "fastNote": '"بعد المغرب بساعة: الاثنين والخميس (الترمذي ٧٤٧)، والثالث عشر إلى الخامس عشر من كل شهر (الترمذي ٧٦١)، ويوم عرفة، وعاشوراء مع التاسع (مسلم ١١٦٢، ١١٣٤). لا في رمضان ولا في العيدين وأيام التشريق."',
+            "fastTitle": "(why) => `غدًا: ${why}`",
+            "fastBody": '"صيام سنة إن شاء الله — انوي الصيام وتسحّري."',
+            "fastWhy": '{ mon: "الاثنين", thu: "الخميس", white: "من الأيام البيض", arafah: "يوم عرفة", ashura: "عاشوراء", tasua: "التاسع من المحرم" }',
         },
     },
 }

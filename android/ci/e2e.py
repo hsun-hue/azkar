@@ -244,6 +244,23 @@ def main():
     check(p.js("document.getElementById('placesView').classList.contains('hidden') && !document.getElementById('home').classList.contains('hidden')"),
           "Back from Places goes home")
     p.js("__azPlaces.set([])")
+    # ---- only adhkār graded ṣaḥīḥ or ḥasan unless asked; the Sunnah fasts when asked; the town's own name
+    auth = p.js("""(() => { const all = ['morning','evening','sleep','prayer'].flatMap(k => itemsOf(k));
+      return [all.length, all.every(z => z.id.startsWith('custom_') || ['sahih','hasan'].includes((z.grade||{}).level)),
+              itemsOf('morning').length, state.azkar.find(z => z.id === 'sleep_qini').target]; })()""")
+    check(auth[1] and auth[3] == 1, "only adhkār the muḥaddithūn graded ṣaḥīḥ or ḥasan, unless asked", str(auth))
+    p.js("setPref('fastRemind', true); azkarRemind.sync(true); true")
+    time.sleep(1.5)
+    fr = [r for r in json.loads(p.js("AzkarNative.debugReminders()") or "[]") if r.get("k") == "fast"]
+    check(len(fr) >= 4 and fr[0].get("p") == "maghrib" and fr[0].get("off") == 60, "the Sunnah fasts reminded the evening before, when switched on",
+          " | ".join(f"{time.strftime('%a %d %b %H:%M', time.localtime(r['t'] / 1000))} {r['title']}" for r in fr[:4]))
+    p.js("setPref('fastRemind', false); azkarRemind.sync(true); true")
+    time.sleep(1)
+    fr2 = [r for r in json.loads(p.js("AzkarNative.debugReminders()") or "[]") if r.get("k") == "fast"]
+    check(not fr2, "no fasting reminders once switched off")
+    p.js("window.__t = null; azTownName(21.4858, 39.1925).then(n => window.__t = n || '(no answer)'); true")
+    tn = p.wait("window.__t", 12) and p.js("window.__t")
+    log("  the town's own name from Android's place lookup (Jeddah):", tn)
     # ---- the Quick Settings tile and the icon's shortcuts
     pk = adb("shell", "dumpsys", "package", PKG)
     check("AdhkarTile" in pk and "BIND_QUICK_SETTINGS_TILE" in pk, "a Quick Settings tile for the adhkār", "")
@@ -362,8 +379,9 @@ def main():
     adhan = [r for r in rem if r["k"].startswith("adhan_")]
     want = sorted(t for day in exp for t in day if t > time.time() * 1000 + 60000)
     a0 = adhan[0] if adhan else {}
-    check(moved.get("place") == "Jeddah" and moved.get("isha_angle") == -90 and moved.get("auto") and wd.get("place") == "Jeddah"
-          and wtoday.get("t") == exp[0] and a0.get("t") in want and "Jeddah" in a0.get("body", ""),
+    nm = moved.get("place") or "?"      # Jeddah from the app's list, or the town's own name from Android's place lookup
+    check((nm == "Jeddah" or moved.get("named")) and moved.get("isha_angle") == -90 and moved.get("auto") and wd.get("place") == nm
+          and wtoday.get("t") == exp[0] and a0.get("t") in want and nm in a0.get("body", ""),
           "following the location: moved to Jeddah, the phone sets the place (with Umm al-Qura), the widget's times and the prayer notifications itself",
           f"{st[:80]} | {moved} | widget {wd.get('place')} {wtoday.get('s')} | first adhān {a0.get('k')} {a0.get('body')}")
     p.js("window.__azPlace && __azPlace(); true")

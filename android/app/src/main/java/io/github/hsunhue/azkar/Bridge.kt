@@ -49,6 +49,14 @@ class Bridge(private val a: MainActivity) {
     // the place the times are for, kept by the phone too, and following the location (Place, Follow)
     @JavascriptInterface fun placeGet(): String = Place.get(a)?.toString() ?: ""
     @JavascriptInterface fun placeSet(json: String) = Place.setFromPage(a, json)
+    /** the town at lat/lng from Android's place lookup ("en" or "ar"), answered through window.__azTown(id, name)
+     *  ("" when there is no answer) */
+    @JavascriptInterface fun nameTown(lat: Double, lng: Double, id: String, lang: String) {
+        Thread {
+            val n = Place.town(a, lat, lng, lang == "ar") ?: ""
+            a.js("window.__azTown && __azTown(${org.json.JSONObject.quote(id)}, ${org.json.JSONObject.quote(n)})")
+        }.start()
+    }
     @JavascriptInterface fun followStatus(): String = Follow.status(a)
     @JavascriptInterface fun follow(on: Boolean): String = a.follow(on)
     @JavascriptInterface fun followAlways() = a.followAlways()

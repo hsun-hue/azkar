@@ -488,6 +488,7 @@ body{letter-spacing:0}
   <label class="chk" style="display:none"><input type="checkbox" id="sTrans"></label>
   <label class="chk"><input type="checkbox" id="sSound"> صوت خفيف مع كل عدّة، ونغمة عند إتمام الذكر</label>
   <label class="chk"><input type="checkbox" id="sHaptic"> اهتزاز مع كل عدّة (وأطول عند إتمام الذكر)</label>
+  <label class="chk"><input type="checkbox" id="sWeak"> إظهار الأذكار التي ضعّفها بعض العلماء أيضًا (بعلامة ⚠ أو ⚖)</label>
   <div id="remindSec" class="hidden">
   <h4>التذكير</h4>
   <label class="chk"><input type="checkbox" id="sRemind"> ذكّرني بعد كل صلاة، مع أذكار الصباح بعد الفجر وأذكار المساء بعد العصر</label>
@@ -811,7 +812,9 @@ const finale = () => tone([523, 659, 784], 0.6, 0.05);
 // "both" = morning and evening; "prayer" = after every prayer, "prayer_fm" = after Fajr and Maghrib, "prayer_fajr" = after Fajr
 const inPeriod = (z, per) => z.period === per || (z.period === "both" && (per === "morning" || per === "evening"))
   || (PRAYERS.includes(per) && (z.period === "prayer" || (z.period === "prayer_fm" && (per === "fajr" || per === "maghrib")) || (z.period === "prayer_fajr" && per === "fajr")));
-const itemsOf = (period) => state.azkar.filter((z) => inPeriod(z, period));
+// only what the muḥaddithūn graded ṣaḥīḥ or ḥasan, unless asked for the rest (your own additions always show)
+const shownGrade = (z) => z.id.startsWith("custom_") || ["sahih", "hasan"].includes((z.grade || {}).level) || pref("weak", false);
+const itemsOf = (period) => state.azkar.filter((z) => inPeriod(z, period) && shownGrade(z));
 const PERIOD_NAME = { morning: "أذكار الصباح", evening: "أذكار المساء", sleep: "أذكار النوم",
   fajr: "بعد صلاة الفجر", dhuhr: "بعد صلاة الظهر", asr: "بعد صلاة العصر", maghrib: "بعد صلاة المغرب", isha: "بعد صلاة العشاء" };
 const PRAYER_DOT = "بعد الصلاة";
@@ -1366,7 +1369,7 @@ function openSettings() {
   const s = state.settings;
   $("sEngine").value = s.engine || "local"; $("sTol").value = String(s.tolerance ?? 0.3);
   $("sAutoMic").checked = pref("automic", true); $("sHints").checked = !!s.hints;
-  $("sTajweed").checked = pref("tajweed", true); $("sTrans").checked = pref("trans", true); $("sSound").checked = pref("sound", true); $("sHaptic").checked = pref("haptic", true);
+  $("sTajweed").checked = pref("tajweed", true); $("sTrans").checked = pref("trans", true); $("sSound").checked = pref("sound", true); $("sHaptic").checked = pref("haptic", true); $("sWeak").checked = pref("weak", false);
   $("sPlace").value = s.place || ""; $("sLat").value = s.lat; $("sLng").value = s.lng;
   const pair0 = `${s.fajr_angle}/${s.isha_angle}`, pair = pair0 === "18.5/18.5" ? "18.5/-90" : pair0; $("sFajr").value = [...$("sFajr").options].some((o) => o.value === pair) ? pair : "15/15";
   $("sAsr").value = String(s.asr_factor || 1); $("sAuto").checked = !!s.auto_period;
@@ -1396,16 +1399,17 @@ function setupPlaceSearch() {
   $("btnGeo").onclick = () => {
     if (!navigator.geolocation) { $("geoNote").textContent = "الموقع غير متاح هنا — ابحثي عن مدينتك."; return; }
     $("geoNote").textContent = "جارٍ تحديد الموقع…";
-    navigator.geolocation.getCurrentPosition((p) => {
+    navigator.geolocation.getCurrentPosition(async (p) => {
       const { latitude: la, longitude: lo } = p.coords, n = nearestCity(la, lo);
-      fillPlace(n && n.d < 60 ? CITY_NAME(n.c) : "موقعي", la, lo, n && n.d < 500 ? n.c[2] : null);
+      const town = window.azTownName ? await window.azTownName(la, lo) : null;   // the app: the town's own name
+      fillPlace(town || (n && n.d < 60 ? CITY_NAME(n.c) : "موقعي"), la, lo, n && n.d < 500 ? n.c[2] : null);
       $("geoNote").textContent = "✓ " + $("sPlace").value + " — راجعي طريقة الحساب ثم احفظي";
     }, () => { $("geoNote").textContent = "تعذّر تحديد الموقع — ابحثي عن مدينتك."; }, { timeout: 15000, maximumAge: 3600000 });
   };
 }
 async function saveSettings() {
   const [fa, ia] = $("sFajr").value.split("/").map(Number);
-  setPref("automic", $("sAutoMic").checked); setPref("tajweed", $("sTajweed").checked); setPref("trans", $("sTrans").checked); setPref("sound", $("sSound").checked); setPref("haptic", $("sHaptic").checked);
+  setPref("automic", $("sAutoMic").checked); setPref("tajweed", $("sTajweed").checked); setPref("trans", $("sTrans").checked); setPref("sound", $("sSound").checked); setPref("haptic", $("sHaptic").checked); setPref("weak", $("sWeak").checked);
   setPref("mic", $("sMic").value);
   document.documentElement.classList.toggle("tj", $("sTajweed").checked);
   const body = { engine: $("sEngine").value, tolerance: Number($("sTol").value), hints: $("sHints").checked,

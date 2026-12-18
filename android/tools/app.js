@@ -26,7 +26,7 @@
       always: (p, ago) => `يعمل — تتبعكِ المواقيت حتى والتطبيق مغلق. الآن: ${p}${ago ? ` (منذ ${ago})` : ""}.`,
       while: (p) => `يعمل والتطبيق مفتوح فقط. الآن: ${p}. اسمحي به «طوال الوقت» لتتبعكِ المواقيت والتطبيق مغلق.`,
       allow: "السماح طوال الوقت", denied: "لم يُسمح بالموقع — يمكنكِ السماح به من إعدادات الهاتف.",
-      note: "تقريبي (أبراج الاتصال والواي فاي)، ولا يغادر الهاتف. يتجدد المكان إذا ابتعدتِ بضعة كيلومترات؛ وتغيير المكان يدويًا يتبدل عند الانتقال.",
+      note: "تقريبي (أبراج الاتصال والواي فاي)، ويسمّي المدينةَ محرّكُ الأماكن في أندرويد (Google). يتجدد المكان إذا ابتعدتِ بضعة كيلومترات؛ وتغيير المكان يدويًا يتبدل عند الانتقال.",
       moved: (c) => `المواقيت الآن لـ ${c} (موقعك)`, min: (n) => `${n} د`, hr: (n) => `${n} س`, day: (n) => `${n} ي` },
     q: { from: "من الشمال الجغرافي", facing: "أنتِ تتجهين إلى القبلة", right: (d) => `استديري يمينًا ${d}°`, left: (d) => `استديري يسارًا ${d}°`,
       dist: (km) => `الكعبة على بعد ${km} كم`, flat: "أمسكي الهاتف مسطّحًا، أو قائمًا أمامك.",
@@ -61,7 +61,7 @@
       always: (p, ago) => `On — the times follow you, even with the app closed. Now: ${p}${ago ? ` (${ago} ago)` : ""}.`,
       while: (p) => `On while the app is open. Now: ${p}. Allow it "all the time" so the times follow you with the app closed.`,
       allow: "Allow all the time", denied: "Location not allowed — you can allow it in the phone's settings.",
-      note: "Rough (cell towers and Wi-Fi), and it never leaves the phone. The place changes once you've moved a few kilometres; a place set by hand gives way when you move.",
+      note: "Rough (cell towers and Wi-Fi). Android's place lookup (Google) gives the town its name. The place changes once you've moved a few kilometres; a place set by hand gives way when you move.",
       moved: (c) => `Prayer times now for ${c} (your location)`, min: (n) => `${n} min`, hr: (n) => `${n} h`, day: (n) => `${n} d` },
     q: { from: "from true north", facing: "You're facing the Qibla", right: (d) => `Turn right ${d}°`, left: (d) => `Turn left ${d}°`,
       dist: (km) => `The Kaʿbah is ${km} km away`, flat: "Hold your phone flat, or upright in front of you.",
@@ -120,6 +120,7 @@
     const h = { d: +p.day, m: +p.month, y: parseInt(p.year, 10) };
     return h.d && h.m && h.y ? h : null;
   }
+  window.__azHijriOf = (day) => hijriOf(day, hijriAdj());                  // for the fasting reminders (daytime date)
   const hijriText = (h) => (h ? `${h.d} ${L.months[h.m - 1]} ${h.y} ${L.hsuffix}` : "");
   function hijriNow(now = new Date()) {
     const after = hijriMaghrib() && now >= prayerTimes(now, state.settings).maghrib;
@@ -726,6 +727,18 @@
     row.append(use, keep);
     box.append(mk("p", null, L.pl.guess(city)), row);
   }
+  // the town's own name from Android's place lookup (Sandy Springs, Alpharetta…), or null (offline, or not the app)
+  function townName(la, lo) {
+    return new Promise((ok) => {
+      if (!N || !N.nameTown) return ok(null);
+      const id = "t" + Math.random().toString(36).slice(2), cb = (window.__azTownCb = window.__azTownCb || {});
+      cb[id] = (n) => { delete cb[id]; ok(n || null); };
+      setTimeout(() => cb[id] && cb[id](null), 9000);
+      try { N.nameTown(la, lo, id, AR ? "ar" : "en"); } catch (_) { cb[id](null); }
+    });
+  }
+  window.__azTown = (id, name) => { const f = window.__azTownCb && window.__azTownCb[id]; if (f) f(name); };
+  window.azTownName = townName;
   function locate(box) {
     const p = box.querySelector("p"); box.dataset.busy = "1"; if (p) p.textContent = L.pl.finding;
     const fail = () => { delete box.dataset.busy; if (p) p.textContent = L.pl.fail; };
@@ -736,7 +749,7 @@
     ask(false).catch(() => ask(true)).then(async (pos) => {
       try {
         const la = pos.coords.latitude, lo = pos.coords.longitude, n = nearestCity(la, lo), was = cityByTz();
-        const name = n && n.d < 60 ? CITY_NAME(n.c) : L.q.myLoc;
+        const name = (await townName(la, lo)) || (n && n.d < 60 ? CITY_NAME(n.c) : L.q.myLoc);
         const body = { place: name, lat: +la.toFixed(4), lng: +lo.toFixed(4), located: true };
         if (n && n.d < 500 && (!was || was[2] !== n.c[2])) {            // another country: its usual method
           const m = methodFor(n.c[2]), [fa, ia] = m.pair.split("/").map(Number);
@@ -889,18 +902,19 @@
     try { const s = N.placeGet(); p = s ? JSON.parse(s) : null; on = JSON.parse(N.followStatus()).on; } catch (_) {}
     if (!p || !p.auto || !on) return false;
     const fix = { lat: Number(p.lat), lng: Number(p.lng), fajr_angle: Number(p.fajr_angle), isha_angle: Number(p.isha_angle), asr_factor: Number(p.asr_factor) };
-    if (samePlace(fix, placeOf(state.settings))) return false;
+    const same = samePlace(fix, placeOf(state.settings)), named = p.named && p.place ? String(p.place) : null;
+    if (same && (!named || named === state.settings.place)) return false;
     adopting = true;
     try {
       const near = typeof nearestCity === "function" ? nearestCity(fix.lat, fix.lng) : null;
-      const name = near && near.d < 60 ? CITY_NAME(near.c) : L.q.myLoc;
+      const name = named || (near && near.d < 60 ? CITY_NAME(near.c) : L.q.myLoc);
       const res = await (await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ place: name, ...fix, located: true }) })).json();
       if (res && res.settings) {
         state.settings = res.settings; setPref("placeChecked", true); remember();
         window.azkarRemind && azkarRemind.sync(true);
         if (state.view === "home") renderHome(); else renderTimes();
         refresh(); pushWidgets(false); if (cur === "qibla") qiblaOn();
-        window.toast && toast(L.fo.moved(name), 4000);
+        if (!same) window.toast && toast(L.fo.moved(name), 4000);
         return true;
       }
     } catch (_) {} finally { adopting = false; }
@@ -919,6 +933,7 @@
     let name = shared.place;
     const near = typeof nearestCity === "function" ? nearestCity(shared.lat, shared.lng) : null;
     if (near && near.d < 60 && typeof CITY_NAME === "function") name = CITY_NAME(near.c);
+    name = (await townName(shared.lat, shared.lng)) || name;
     const body = { place: name, lat: shared.lat, lng: shared.lng, fajr_angle: shared.fajr_angle, isha_angle: shared.isha_angle, asr_factor: shared.asr_factor, located: true };
     const res = await (await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })).json();
     if (res && res.settings) { state.settings = res.settings; if (state.view === "home") renderHome(); else renderTimes(); window.azkarRemind && azkarRemind.sync(true); }

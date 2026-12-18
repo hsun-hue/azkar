@@ -7,6 +7,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.location.Address
+import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import android.location.LocationRequest
@@ -21,6 +23,9 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import kotlin.math.round
 
 /**
@@ -98,11 +103,13 @@ object Place {
         if (!Follow.on(ctx)) return
         val cur = get(ctx) ?: return                        // the page hasn't set a place yet (first run)
         val away = PrayerTimes.km(cur.optDouble("lat"), cur.optDouble("lng"), lat, lng)
+        val ar = edition(ctx) == "ar"
         if (away < MOVED_KM) {
             prefs(ctx).edit().putLong("placeSeen", System.currentTimeMillis()).apply()
+            // still here, but named by the app's short city list (an older version): name the town properly
+            if (cur.optBoolean("auto") && !cur.optBoolean("named")) nameLater(ctx, cur.optLong("t"), cur.optDouble("lat"), cur.optDouble("lng"), ar)
             return
         }
-        val ar = edition(ctx) == "ar"
         val n = nearest(ctx, lat, lng)
         val was = nearest(ctx, cur.optDouble("lat"), cur.optDouble("lng"))
         val o = JSONObject(cur.toString())
@@ -114,12 +121,63 @@ object Place {
             val (fa, ia) = pair.split("/").map { it.toDouble() }
             o.put("fajr_angle", fa).put("isha_angle", ia).put("asr_factor", if (n.first.cc in hanafi) 2 else 1)
         }
-        o.put("t", System.currentTimeMillis()).put("auto", true)
+        o.put("t", System.currentTimeMillis()).put("auto", true).remove("named")
         prefs(ctx).edit().putString(KEY, o.toString()).putLong("placeSeen", System.currentTimeMillis()).apply()
         Log.i(TAG, "moved ${"%.1f".format(away)} km ($why): now ${o.optString("place")} ${o.optDouble("lat")},${o.optDouble("lng")}")
         Widgets.recompute(ctx, o)
         Reminders.recompute(ctx, o)
         changed?.invoke()
+        nameLater(ctx, o.optLong("t"), lat, lng, ar)
+    }
+
+    // ---------------------------------------------------------------- the town's own name
+    private val townCache = ConcurrentHashMap<String, String>()
+
+    /** the town or city at lat/lng as Android's place lookup names it (e.g. Sandy Springs, Alpharetta) — in Arabic for
+     *  the Arabic edition — or null where the phone has no lookup or no answer comes (offline). It waits for the answer:
+     *  never call it on the main thread. */
+    fun town(ctx: Context, lat: Double, lng: Double, ar: Boolean): String? {
+        if (!Geocoder.isPresent()) return null
+        val key = String.format(Locale.US, "%.3f,%.3f,%s", lat, lng, if (ar) "ar" else "en")
+        townCache[key]?.let { return it }
+        val loc = if (ar) Locale("ar") else Locale.getDefault().takeIf { it.language != "ar" } ?: Locale.US
+        val g = Geocoder(ctx, loc)
+        val list: List<Address>? = try {
+            if (Build.VERSION.SDK_INT >= 33) {
+                val q = ArrayBlockingQueue<List<Address>>(1)
+                g.getFromLocation(lat, lng, 1, object : Geocoder.GeocodeListener {
+                    override fun onGeocode(addresses: MutableList<Address>) { q.offer(addresses) }
+                    override fun onError(errorMessage: String?) { q.offer(emptyList()) }
+                })
+                q.poll(8, TimeUnit.SECONDS)
+            } else @Suppress("DEPRECATION") g.getFromLocation(lat, lng, 1)
+        } catch (e: Exception) {
+            Log.w(TAG, "town: $e")
+            null
+        }
+        val a = list?.firstOrNull() ?: return null
+        val name = listOf(a.locality, a.subLocality, a.subAdminArea, a.adminArea).firstOrNull { !it.isNullOrBlank() } ?: return null
+        townCache[key] = name
+        return name
+    }
+
+    /** name the kept place by its town, once the answer comes (unless the place has changed again meanwhile) */
+    private fun nameLater(ctx: Context, savedAt: Long, lat: Double, lng: Double, ar: Boolean) {
+        Thread {
+            val name = town(ctx, lat, lng, ar) ?: return@Thread
+            val now: JSONObject
+            synchronized(this) {
+                now = get(ctx) ?: return@Thread
+                if (now.optLong("t") != savedAt || !now.optBoolean("auto")) return@Thread
+                if (now.optString("place") == name && now.optBoolean("named")) return@Thread
+                now.put("place", name).put("named", true)
+                prefs(ctx).edit().putString(KEY, now.toString()).apply()
+            }
+            Log.i(TAG, "named the place: $name")
+            Widgets.recompute(ctx, now)
+            Reminders.recompute(ctx, now)
+            changed?.invoke()
+        }.apply { name = "AzkarTown" }.start()
     }
 
     /** following stopped: the kept place is the page's own again */

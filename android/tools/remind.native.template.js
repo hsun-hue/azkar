@@ -18,6 +18,7 @@
   const S = () => (ST() && ST().settings) || {};
   const on = () => S().reminders !== false;
   const adhanOn = () => pref("adhanAlerts", true) !== false;              // shared by both languages
+  const fastOn = () => pref("fastRemind", false) === true;                // off unless asked for (shared)
   const minutes = () => Number(S().reminder_min) || 10;
   const perm = () => { try { return N.notifPermission(); } catch (_) { return "denied"; } };
   const pad = (n) => String(n).padStart(2, "0");
@@ -64,16 +65,44 @@
     return out;
   }
 
+  // the Sunnah fasts of the next 30 days, each reminded an hour after the Maghrib before it (by the app's Hijri date)
+  function fastItems() {
+    if (!fastOn() || typeof window.__azHijriOf !== "function") return [];
+    const out = [], now = Date.now(), base = new Date();
+    base.setHours(12, 0, 0, 0);
+    for (let d = 1; d <= 30; d++) {
+      const day = new Date(base); day.setDate(base.getDate() + d);
+      const h = window.__azHijriOf(day);
+      if (!h || h.m === 9) continue;                                          // Ramadan: obligatory anyway
+      if ((h.m === 10 && h.d === 1) || (h.m === 12 && h.d >= 10 && h.d <= 13)) continue;   // the Eids, the days of Tashrīq
+      const why = [];
+      if (h.m === 12 && h.d === 9) why.push(T.fastWhy.arafah);
+      if (h.m === 1 && h.d === 10) why.push(T.fastWhy.ashura);
+      if (h.m === 1 && h.d === 9) why.push(T.fastWhy.tasua);
+      if (h.d >= 13 && h.d <= 15) why.push(T.fastWhy.white);
+      if (day.getDay() === 1) why.push(T.fastWhy.mon);
+      if (day.getDay() === 4) why.push(T.fastWhy.thu);
+      if (!why.length) continue;
+      const eve = new Date(day); eve.setDate(day.getDate() - 1);
+      const t = Math.round(prayerTimes(eve, S()).maghrib.getTime() + 60 * 60000);
+      if (!(t > now + 30000)) continue;
+      out.push({ t, k: "fast", title: T.fastTitle(why.join(LANG === "ar" ? "، " : ", ")), body: T.fastBody,
+        d: ymd(eve), p: "maghrib", off: 60, tpl: T.fastBody });
+    }
+    return out;
+  }
+  window.__azFastItems = fastItems;
+
   // hand the phone's alarm clock the next reminders (when anything that changes them has changed, or twice a day)
   function sync(force) {
-    if (!ST() || !ST().date || (!on() && !adhanOn()) || perm() !== "granted") { render(); return; }
+    if (!ST() || !ST().date || (!on() && !adhanOn() && !fastOn()) || perm() !== "granted") { render(); return; }
     const s = S();
-    const basis = JSON.stringify([LANG, on(), adhanOn(), minutes(), s.lat, s.lng, s.place, s.fajr_angle, s.isha_angle, s.asr_factor, new Date().getTimezoneOffset(), state.date, P5.filter(setDone)]);
+    const basis = JSON.stringify([LANG, on(), adhanOn(), fastOn(), pref("hijriAdj", 0), minutes(), s.lat, s.lng, s.place, s.fajr_angle, s.isha_angle, s.asr_factor, new Date().getTimezoneOffset(), state.date, P5.filter(setDone)]);
     if (!force && st().basis === basis && Date.now() - (st().last || 0) < 12 * 3600e3 && st().ok) { render(); return; }
     const list = items();
     let ok = false;
     try {
-      ok = N.setReminders(JSON.stringify({ lang: LANG, items: list.map(([t, k, d, off]) => ({ t, k, title: R.title[k], body: R.body[k] || R.body.other, d, p: k, off })).concat(adhanItems()) }));
+      ok = N.setReminders(JSON.stringify({ lang: LANG, items: list.map(([t, k, d, off]) => ({ t, k, title: R.title[k], body: R.body[k] || R.body.other, d, p: k, off })).concat(adhanItems(), fastItems()) }));
     } catch (e) { console.warn("reminders:", e && e.message); }
     save({ basis, last: Date.now(), ok: !!ok, next: list[0] || null });
     render();
@@ -119,7 +148,7 @@
     const sec = el("remindSec");
     if (sec) {
       sec.classList.remove("hidden");
-      adhanRow();
+      adhanRow(); fastRow();
       const chk = el("sRemind"), act = el("btnRemindAct"), note = el("remindNote");
       const want = chk ? chk.checked : on();
       let msg = T.off, btn = "";
@@ -150,6 +179,23 @@
     cb.onchange = async () => {
       setPref("adhanAlerts", cb.checked);
       if (cb.checked && perm() === "default") await allow(); else if (cb.checked || on()) sync(true); else if (st().ok) stop();
+      render();
+    };
+  }
+  // Settings → Reminders: the Sunnah fasts (off until switched on; both languages)
+  function fastRow() {
+    if (el("sFast")) { el("sFast").checked = fastOn(); return; }
+    const after = el("adhanSound");
+    if (!after) return;
+    const lab = document.createElement("label"); lab.className = "chk";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "sFast"; cb.checked = fastOn();
+    lab.append(cb, document.createTextNode(" " + T.fastSwitch));
+    const note = document.createElement("p"); note.className = "faint"; note.id = "fastNote";
+    note.style.cssText = "font-size:.75rem;margin:-.2rem 0 .7rem"; note.textContent = T.fastNote;
+    after.after(lab, note);
+    cb.onchange = async () => {
+      setPref("fastRemind", cb.checked);
+      if (cb.checked && perm() === "default") await allow(); else sync(true);
       render();
     };
   }
