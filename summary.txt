@@ -1,0 +1,4 @@
+SIGNATURE OK
+UPDATE OVER azkar-1.0.25.apk OK (same app, data kept; versionCode=27 minSdk=26 targetSdk=36)
+INSTALL OK
+OPENS OK
