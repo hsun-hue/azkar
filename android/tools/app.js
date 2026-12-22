@@ -81,7 +81,7 @@
     mid: "Middle of the night", third: "Last third of the night", change: "Change", asr1: "ʿAṣr: standard", asr2: "ʿAṣr: Ḥanafī",
     hijri: "Hijri date", hijriAdj: ["−2", "−1", "As calculated", "+1", "+2"], hijriNote: "Umm al-Qura calendar; adjust it to match the moonsighting where you are.",
     hijriMaghrib: "The new Hijri day begins at Maghrib", look: "Appearance", dark: "Dark", light: "Light",
-    w: { in: "in %s", open: "Open Azkar once to show the times", after: "After prayer", morning: "Morning", evening: "Evening", sleep: "Before sleep", now: "Now", done: "Done",
+    w: { in: "in %s", open: "Open Adhkār once to show the times", after: "After prayer", morning: "Morning", evening: "Evening", sleep: "Before sleep", now: "Now", done: "Done",
       mid: "Middle of the night", third: "Last third" },
     loc: "en-US", dateLocale: undefined,
   };

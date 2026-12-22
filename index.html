@@ -9,7 +9,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/apple-180.png">
 <script src="backend.js"></script>
-<title>Azkar</title>
+<title>Adhkār</title>
 <style>
 :root{
   --bg:#0f0e0c; --panel:#151310; --raise:#1c1915; --hi:#242019; --line:#2d2821;
@@ -349,7 +349,7 @@ html.focus .reader .rtitle .tag, html.focus .legend, html.focus .tjd, html.focus
 </head>
 <body>
 <div id="top">
-  <div id="brand" title="Home"><b>Azkar</b><span id="dateLabel"></span></div>
+  <div id="brand" title="Home"><b>Adhkār</b><span id="dateLabel"></span></div>
   <div id="times"></div>
   <span id="engineDot" title="Local listener"><i></i><span>listener</span></span>
   <button class="ghost sm" id="btnTheme" title="Light / dark">Light</button>
@@ -1571,13 +1571,13 @@ window.__az = { state, prayerTimes, renderSegments, Downsampler, phraseHits };
   const exp = document.getElementById("btnExport"), imp = document.getElementById("fImport");
   exp.onclick = () => {
     const blob = new Blob([window.azkarBackup.export()], { type: "application/json" }), a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = `azkar-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.href = URL.createObjectURL(blob); a.download = `adhkar-backup-${new Date().toISOString().slice(0, 10)}.json`;
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   };
   imp.onchange = async () => {
     const f = imp.files[0]; if (!f) return;
     try { window.azkarBackup.import(await f.text()); location.reload(); }
-    catch (e) { alert("That file isn't an azkar backup."); }
+    catch (e) { alert("That file isn't an Adhkār backup."); }
   };
   // offline + several cores: the service worker serves the app with cross-origin isolation headers
   if ("serviceWorker" in navigator) {

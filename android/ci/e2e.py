@@ -258,6 +258,20 @@ def main():
     time.sleep(1)
     fr2 = [r for r in json.loads(p.js("AzkarNative.debugReminders()") or "[]") if r.get("k") == "fast"]
     check(not fr2, "no fasting reminders once switched off")
+    p.js("setPref('sleepAt', '22:30'); setPref('sleepRemind', true); azkarRemind.sync(true); true")
+    time.sleep(1.5)
+    sl = [r for r in json.loads(p.js("AzkarNative.debugReminders()") or "[]") if r.get("k") == "sleep"]
+    check(len(sl) >= 28 and all(time.strftime("%H:%M", time.localtime(r["t"] / 1000)) == "22:30" for r in sl),
+          "the before-sleep adhkār reminded each night at the chosen time, when switched on", f"{len(sl)} nights")
+    p.js("setPref('sleepRemind', false); azkarRemind.sync(true); true")
+    time.sleep(1)
+    brand = p.js("document.querySelector('#brand b').textContent")
+    label = adb("shell", "dumpsys", "package", PKG)
+    check(brand == "Adhkār", "the app is named Adhkār", brand)
+    p.js("__azTab('home')")
+    time.sleep(0.5)
+    first = p.js("(() => { const c = [...document.querySelectorAll('#periodCards .pcard')].sort((a, b) => a.getBoundingClientRect().top - b.getBoundingClientRect().top)[0]; return [c.className, currentPeriod(), !!c.querySelector('.badge.done')]; })()")
+    check(("current" in first[0]) or ("prayer" in first[0]), "home: the set due now comes first", str(first))
     p.js("window.__t = null; azTownName(21.4858, 39.1925).then(n => window.__t = n || '(no answer)'); true")
     tn = p.wait("window.__t", 12) and p.js("window.__t")
     log("  the town's own name from Android's place lookup (Jeddah):", tn)

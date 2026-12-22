@@ -44,7 +44,7 @@ self.addEventListener("fetch", (e) => {
 // ---- prayer reminders, sent by the reminder server (remind.js, push/)
 const R = {
   lang: "en", dir: "ltr",
-  title: { fajr: "After Fajr", dhuhr: "After Dhuhr", asr: "After ʿAṣr", maghrib: "After Maghrib", isha: "After ʿIshāʾ", test: "Azkar" },
+  title: { fajr: "After Fajr", dhuhr: "After Dhuhr", asr: "After ʿAṣr", maghrib: "After Maghrib", isha: "After ʿIshāʾ", test: "Adhkār" },
   body: { fajr: "The adhkār after the prayer, then the morning adhkār.", asr: "The adhkār after the prayer, then the evening adhkār.", test: "Reminders are working.", other: "Time for the adhkār after the prayer." },
 };
 const mine = (url) => url.startsWith(self.registration.scope) && !(R.lang === "en" && url.startsWith(self.registration.scope + "ar/"));

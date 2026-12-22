@@ -18,6 +18,8 @@
   const S = () => (ST() && ST().settings) || {};
   const on = () => S().reminders !== false;
   const adhanOn = () => pref("adhanAlerts", true) !== false;              // shared by both languages
+  const sleepOn = () => pref("sleepRemind", false) === true;              // off unless asked for (shared)
+  const sleepAt = () => { const m = /^(\d\d?):(\d\d)$/.exec(pref("sleepAt", "22:30") || ""); return m ? [+m[1], +m[2]] : [22, 30]; };
   const fastOn = () => pref("fastRemind", false) === true;                // off unless asked for (shared)
   const minutes = () => Number(S().reminder_min) || 10;
   const perm = () => { try { return N.notifPermission(); } catch (_) { return "denied"; } };
@@ -93,16 +95,30 @@
   }
   window.__azFastItems = fastItems;
 
+  // the before-sleep adhkār at the chosen clock time, each night (not tonight once they are done)
+  function sleepItems() {
+    if (!sleepOn()) return [];
+    const out = [], now = Date.now(), [h, m] = sleepAt();
+    for (let d = 0; d < 30; d++) {
+      const t = new Date(); t.setDate(t.getDate() + d); t.setHours(h, m, 0, 0);
+      if (!(+t > now + 30000)) continue;
+      if (dayOf(+t) === state.date && setDone("sleep")) continue;
+      out.push({ t: +t, k: "sleep", title: T.sleepTitle, body: T.sleepBody });
+    }
+    return out;
+  }
+  window.__azSleepItems = sleepItems;
+
   // hand the phone's alarm clock the next reminders (when anything that changes them has changed, or twice a day)
   function sync(force) {
-    if (!ST() || !ST().date || (!on() && !adhanOn() && !fastOn()) || perm() !== "granted") { render(); return; }
+    if (!ST() || !ST().date || (!on() && !adhanOn() && !fastOn() && !sleepOn()) || perm() !== "granted") { render(); return; }
     const s = S();
-    const basis = JSON.stringify([LANG, on(), adhanOn(), fastOn(), pref("hijriAdj", 0), minutes(), s.lat, s.lng, s.place, s.fajr_angle, s.isha_angle, s.asr_factor, new Date().getTimezoneOffset(), state.date, P5.filter(setDone)]);
+    const basis = JSON.stringify([LANG, on(), adhanOn(), fastOn(), sleepOn(), sleepAt().join(":"), sleepOn() && setDone("sleep"), pref("hijriAdj", 0), minutes(), s.lat, s.lng, s.place, s.fajr_angle, s.isha_angle, s.asr_factor, new Date().getTimezoneOffset(), state.date, P5.filter(setDone)]);
     if (!force && st().basis === basis && Date.now() - (st().last || 0) < 12 * 3600e3 && st().ok) { render(); return; }
     const list = items();
     let ok = false;
     try {
-      ok = N.setReminders(JSON.stringify({ lang: LANG, items: list.map(([t, k, d, off]) => ({ t, k, title: R.title[k], body: R.body[k] || R.body.other, d, p: k, off })).concat(adhanItems(), fastItems()) }));
+      ok = N.setReminders(JSON.stringify({ lang: LANG, items: list.map(([t, k, d, off]) => ({ t, k, title: R.title[k], body: R.body[k] || R.body.other, d, p: k, off })).concat(adhanItems(), fastItems(), sleepItems()) }));
     } catch (e) { console.warn("reminders:", e && e.message); }
     save({ basis, last: Date.now(), ok: !!ok, next: list[0] || null });
     render();
@@ -148,7 +164,7 @@
     const sec = el("remindSec");
     if (sec) {
       sec.classList.remove("hidden");
-      adhanRow(); fastRow();
+      adhanRow(); fastRow(); sleepRow();
       const chk = el("sRemind"), act = el("btnRemindAct"), note = el("remindNote");
       const want = chk ? chk.checked : on();
       let msg = T.off, btn = "";
@@ -178,7 +194,7 @@
     head.after(lab, sound);
     cb.onchange = async () => {
       setPref("adhanAlerts", cb.checked);
-      if (cb.checked && perm() === "default") await allow(); else if (cb.checked || on()) sync(true); else if (st().ok) stop();
+      if (cb.checked && perm() === "default") await allow(); else if (cb.checked || on() || fastOn() || sleepOn()) sync(true); else if (st().ok) stop();
       render();
     };
   }
@@ -195,6 +211,24 @@
     after.after(lab, note);
     cb.onchange = async () => {
       setPref("fastRemind", cb.checked);
+      if (cb.checked && perm() === "default") await allow(); else sync(true);
+      render();
+    };
+  }
+  // Settings → Reminders: the before-sleep adhkār at a time of your choosing (off until switched on)
+  function sleepRow() {
+    const hm = sleepAt().map(pad).join(":");
+    if (el("sSleep")) { el("sSleep").checked = sleepOn(); if (document.activeElement !== el("sSleepAt")) el("sSleepAt").value = hm; return; }
+    const after = el("fastNote");
+    if (!after) return;
+    const lab = document.createElement("label"); lab.className = "chk"; lab.id = "sleepRow";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.id = "sSleep"; cb.checked = sleepOn();
+    const tm = document.createElement("input"); tm.type = "time"; tm.id = "sSleepAt"; tm.value = hm;
+    lab.append(cb, document.createTextNode(" " + T.sleepSwitch + " "), tm);
+    after.after(lab);
+    tm.onchange = () => { if (tm.value) { setPref("sleepAt", tm.value); sync(true); } };
+    cb.onchange = async () => {
+      setPref("sleepRemind", cb.checked);
       if (cb.checked && perm() === "default") await allow(); else sync(true);
       render();
     };
@@ -230,7 +264,7 @@
   window.azkarRemind = {
     ready, sync, render,
     renderSettings: render,
-    async settingsSaved() { if (on() || adhanOn()) sync(true); else if (st().ok) { stop(); toast(T.stopped); } render(); },
+    async settingsSaved() { if (on() || adhanOn() || fastOn() || sleepOn()) sync(true); else if (st().ok) { stop(); toast(T.stopped); } render(); },
   };
   if (window.__azReady) ready();
 })();

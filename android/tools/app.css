@@ -220,3 +220,12 @@ html.app #btnTasbih{display:none!important}
 .plNight em{font-style:normal;font-size:.68rem;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .plNight b{font-size:.82rem;font-weight:600;color:var(--ink)}
 .plNight span.now em,.plNight span.now b{color:var(--teal)}
+/* home: the set that is due now comes first (until it is complete), then the after-prayer card */
+html.app .periods .pcard.current:not(:has(.badge.done)){order:-2}
+html.app .periods .pcard.prayer{order:-1}
+/* a session: the tajwīd key on one line (swipe it sideways), so the dhikr itself sits higher */
+html.app.tj .legend{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;margin-inline:-.4rem;padding-inline:.4rem;-webkit-mask-image:linear-gradient(90deg,transparent,#000 1rem,#000 calc(100% - 1.6rem),transparent)}
+html.app.tj .legend::-webkit-scrollbar{display:none}
+html.app.tj .legend i{flex:none;white-space:nowrap}
+#sleepRow{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap}
+#sleepRow input[type=time]{padding:.3rem .5rem}

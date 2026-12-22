@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Azkar</string>
+    <string name="app_name">Adhkar</string>
     <string name="ch_reminders">Prayer reminders</string>
     <string name="ch_reminders_desc">A reminder some minutes after each prayer, for its adhkār</string>
     <string name="ch_adhan">Prayer times</string>
@@ -13,7 +13,7 @@
     <string name="widget_prayer_desc">The next prayer with a countdown, the Hijri date and today\'s times</string>
     <string name="widget_adhkar">Today\'s adhkār</string>
     <string name="widget_adhkar_desc">Your adhkār today; tap one to begin it</string>
-    <string name="widget_open">Open Azkar once to show the times</string>
+    <string name="widget_open">Open Adhkār once to show the times</string>
     <string name="widget_mid">Middle of the night</string>
     <string name="widget_third">Last third</string>
     <string name="tile_label">Adhkār</string>
