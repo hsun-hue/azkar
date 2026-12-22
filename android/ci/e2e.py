@@ -261,7 +261,8 @@ def main():
     p.js("setPref('sleepAt', '22:30'); setPref('sleepRemind', true); azkarRemind.sync(true); true")
     time.sleep(1.5)
     sl = [r for r in json.loads(p.js("AzkarNative.debugReminders()") or "[]") if r.get("k") == "sleep"]
-    check(len(sl) >= 28 and all(time.strftime("%H:%M", time.localtime(r["t"] / 1000)) == "22:30" for r in sl),
+    at = p.js("JSON.parse(AzkarNative.debugReminders()).filter(r => r.k === 'sleep').every(r => { const d = new Date(r.t); return d.getHours() === 22 && d.getMinutes() === 30; })")
+    check(len(sl) >= 28 and at,
           "the before-sleep adhkār reminded each night at the chosen time, when switched on", f"{len(sl)} nights")
     p.js("setPref('sleepRemind', false); azkarRemind.sync(true); true")
     time.sleep(1)
