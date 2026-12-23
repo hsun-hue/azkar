@@ -529,12 +529,6 @@ def main():
     adb("shell", "input", "keyevent", "KEYCODE_BACK")
     time.sleep(1)
 
-    # ---- reminders survive an app update (MY_PACKAGE_REPLACED sets the alarm again)
-    adb("install", "-r", "-g", "android/app/build/outputs/apk/debug/app-debug.apk")
-    time.sleep(4)
-    alarms = adb("shell", "dumpsys", "alarm")
-    check(any(PKG in l for l in alarms.splitlines()), "reminder alarm set again after an update")
-
     # ---- Quran Lab's TajweedFormer V4 as the phone's listener (only when this build carries the development key)
     if json.loads(p.js("AzkarNative.earStatus()")).get("v4"):
         p.js("AzkarNative.earSetModel('v4'); true")
@@ -565,6 +559,12 @@ def main():
         p.wait("(() => { const s = JSON.parse(AzkarNative.earStatus()); return s.engine === 'v3' && s.ready; })()", 120, every=2)
     else:
         log("  V4: not in this build (no development key in the build's secrets) -- not checked")
+    # ---- reminders survive an app update (MY_PACKAGE_REPLACED sets the alarm again)
+    adb("install", "-r", "-g", "android/app/build/outputs/apk/debug/app-debug.apk")
+    time.sleep(4)
+    alarms = adb("shell", "dumpsys", "alarm")
+    check(any(PKG in l for l in alarms.splitlines()), "reminder alarm set again after an update")
+
     # ---- cold start: the model now comes from the phone's own files
     adb("shell", "am", "force-stop", PKG)
     bad, seen = model_sums()
