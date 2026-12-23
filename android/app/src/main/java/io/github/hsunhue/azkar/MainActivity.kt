@@ -211,7 +211,7 @@ class MainActivity : ComponentActivity() {
             // the page's process was ended (memory): open the page again rather than close the app
             Log.w(TAG, "page process gone (crashed: ${detail.didCrash()}); reopening")
             if (listening) setListening(false, "", "", "")
-            Ear.stop()
+            Hear.stop()
             keepScreenOn(false)
             root.removeView(view)
             view.destroy()
@@ -320,9 +320,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         compass.stop()
-        if (Ear.sink === earSink) {
-            Ear.stop()
-            Ear.sink = null
+        if (Hear.hasSink(earSink)) {
+            Hear.stop()
+            Hear.setSink(null)
         }
         if (Place.changed === placeChanged) Place.changed = null
         if (listening) ListenService.stop(this)
@@ -371,12 +371,12 @@ class MainActivity : ComponentActivity() {
 
     /** the phone's own listener (Ear): "started", "mic" (asking for the microphone; the page is told), or why not */
     fun earStart(test: Boolean): String {
-        Ear.sink = earSink
+        Hear.setSink(earSink)
         if (!test && !has(Manifest.permission.RECORD_AUDIO)) {
             runOnUiThread { earMicPerm.launch(Manifest.permission.RECORD_AUDIO) }
             return "mic"
         }
-        return Ear.start(this, test)
+        return Hear.start(this, test)
     }
 
     fun setListening(on: Boolean, title: String, text: String, stop: String) {

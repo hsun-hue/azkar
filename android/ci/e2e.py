@@ -535,6 +535,36 @@ def main():
     alarms = adb("shell", "dumpsys", "alarm")
     check(any(PKG in l for l in alarms.splitlines()), "reminder alarm set again after an update")
 
+    # ---- Quran Lab's TajweedFormer V4 as the phone's listener (only when this build carries the development key)
+    if json.loads(p.js("AzkarNative.earStatus()")).get("v4"):
+        p.js("AzkarNative.earSetModel('v4'); true")
+        okv = p.wait("(() => { const s = JSON.parse(AzkarNative.earStatus()); return s.engine === 'v4' && (s.ready || s.error) ? (s.error || 'ready') : ''; })()", 420, every=3)
+        v4log = lambda: [l[6:18] + l.split("AzkarEarV4", 1)[1].lstrip(" :") for l in adb("logcat", "-d", "-s", "AzkarEarV4").splitlines() if "AzkarEarV4" in l][-8:]
+        check(okv == "ready", "V4: Quran Lab's model downloaded and opened on the phone", f"{okv} {v4log()}")
+        if okv == "ready":
+            p.js("""(() => { window.__azEarTest = true; const k = PRAYERS.find((x) => x !== currentPrayer()); beginSession(k); return k; })()""")
+            time.sleep(1.5)
+            p.js("document.getElementById('btnList').click()")
+            time.sleep(0.8)
+            p.js("""(() => { const it = [...document.querySelectorAll('#dlist .ditem')].find((d) => d.textContent.includes('Al-ḥamdu lillāh')); if (it) it.click(); return !!it; })()""")
+            time.sleep(1)
+            p.js("document.getElementById('btnMic').click()")
+            p.wait("state.listening === true", 60)
+            c4 = "0"
+            for i in range(30):
+                time.sleep(3)
+                c4 = p.js("document.getElementById('rN').textContent")
+                if c4 == "10":
+                    break
+            heard = p.js("document.getElementById('heard').textContent.slice(-60)")
+            check(c4 == "10", "V4: al-ḥamdu lillāh ×10 counted by the phone's listener on V4", f"count {c4} | heard {heard} | {v4log()}")
+            p.js("state.listening && document.getElementById('btnMic').click()")
+            time.sleep(2)
+            p.js("show('home')")
+        p.js("AzkarNative.earSetModel('v3'); true")
+        p.wait("(() => { const s = JSON.parse(AzkarNative.earStatus()); return s.engine === 'v3' && s.ready; })()", 120, every=2)
+    else:
+        log("  V4: not in this build (no development key in the build's secrets) -- not checked")
     # ---- cold start: the model now comes from the phone's own files
     adb("shell", "am", "force-stop", PKG)
     bad, seen = model_sums()

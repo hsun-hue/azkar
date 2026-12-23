@@ -34,7 +34,9 @@
       none: (d, dir) => `لا توجد بوصلة في هذا الهاتف. اتجهي ${d}° مع عقارب الساعة من الشمال (${dir}).`, reading: "جارٍ قراءة البوصلة…",
       hint: "أبعدي الهاتف عن المعادن والمغناطيس وسمّاعات الأذن.", myLoc: "موقعي",
       dirs: ["الشمال", "الشمال الشرقي", "الشرق", "الجنوب الشرقي", "الجنوب", "الجنوب الغربي", "الغرب", "الشمال الغربي"], card: ["ش", "ق", "ج", "غ"] },
-    ear: { opts: [["phone-new", "على الهاتف · يتتبّع الكلمات (جديد)"], ["phone-old", "على الهاتف · يعدّ كما كان"], ["page-old", "داخل الصفحة · كما كان"]],
+    ear: { models: [["v3", "نموذج السمع: المدمج (v3.1)"], ["v4", "نموذج السمع: TajweedFormer V4 · جديد، قيد التجربة"]],
+      v4note: "V4 نموذج Quran Lab الأحدث، تشغّله عُدّة Quran Lab نفسها: ينزّل النموذج منهم مرة واحدة (نحو ٥٥ ميغابايت) ويرسل إليهم دائمًا أعداد استخدام مجهولة. تلاوتك تبقى على الهاتف ما لم توافقي في نافذة Quran Lab نفسها.",
+      opts: [["phone-new", "على الهاتف · يتتبّع الكلمات (جديد)"], ["phone-old", "على الهاتف · يعدّ كما كان"], ["page-old", "داخل الصفحة · كما كان"]],
       note: "يسري من المرة القادمة التي يبدأ فيها الاستماع.", starting: "جارٍ البدء…", label: "مستمع الهاتف", micDenied: "لم يُسمح بالميكروفون",
       failed: "لم يبدأ المستمع", text: "يستمع ويعدّ. يمكن إطفاء الشاشة.", stop: "إيقاف", cant: "لا يستطيع المستمع متابعة هذا الذكر — اضغطي للعدّ" },
     rec: { title: "حفظ تسجيلات جلسات الاستماع", note: "للمساعدة على تحسين الاستماع: صوت كل جلسة كما سمعه التطبيق، وما عدّه. تبقى على هذا الهاتف حتى تحفظيها أو تحذفيها.",
@@ -69,7 +71,9 @@
       none: (d, dir) => `This phone has no compass. Face ${d}° clockwise from north (${dir}).`, reading: "Reading the compass…",
       hint: "Keep the phone away from metal, magnets and earbuds.", myLoc: "My location",
       dirs: ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"], card: ["N", "E", "S", "W"] },
-    ear: { opts: [["phone-new", "On the phone · follows the words (new)"], ["phone-old", "On the phone · counts as before"], ["page-old", "In the page · as before"]],
+    ear: { models: [["v3", "Speech model: built in (v3.1)"], ["v4", "Speech model: TajweedFormer V4 · new, being tried"]],
+      v4note: "V4 is Quran Lab's newer model, run by Quran Lab's own kit: it downloads the model from them once (about 55 MB) and always sends them anonymous usage counts. Your recitation stays on the phone unless you agree on Quran Lab's own sheet.",
+      opts: [["phone-new", "On the phone · follows the words (new)"], ["phone-old", "On the phone · counts as before"], ["page-old", "In the page · as before"]],
       note: "Takes effect the next time listening starts.", starting: "Starting…", label: "Phone listener", micDenied: "Microphone permission denied",
       failed: "Listener didn't start", text: "Listening and counting. The screen can go off.", stop: "Stop", cant: "The listener can't follow this one — tap to count" },
     rec: { title: "Keep recordings of my listening sessions", note: "To help improve the listener: each session's audio as the app heard it, and what it counted. They stay on this phone until you save or delete them.",
@@ -631,13 +635,23 @@
       // the microphone choice is the page's own (the phone's listener uses the phone's microphone)
       const micLab = $id("sMic") && $id("sMic").closest("label");
       const sync = () => { if (micLab) micLab.style.display = ear.value.startsWith("phone") ? "none" : ""; };
+      // which speech model the phone's listener runs (when this build has Quran Lab's key): built in, or V4
+      let v4 = null;
+      try { if (typeof N.earModel === "function" && JSON.parse(N.earStatus()).v4) {
+        v4 = mk("select"); v4.id = "sEarModel";
+        for (const [v, t] of L.ear.models) v4.append(new Option(t, v));
+        const n4 = mk("span", "faint", L.ear.v4note); n4.style.cssText = "font-size:.72rem;display:block;margin-top:.2rem";
+        const wrap = mk("div"); wrap.id = "earModelRow"; wrap.style.marginTop = ".6rem"; wrap.append(v4, n4);
+        note.after(wrap);
+      } } catch (_) {}
       ear.onchange = sync;
-      new MutationObserver(() => { if ($id("settingsModal").classList.contains("open")) { const m = earMode(); ear.value = [...ear.options].some((o) => o.value === m) ? m : "phone-new"; sync(); } })
+      new MutationObserver(() => { if ($id("settingsModal").classList.contains("open")) { const m = earMode(); ear.value = [...ear.options].some((o) => o.value === m) ? m : "phone-new"; sync(); if (v4) { try { v4.value = N.earModel(); } catch (_) {} $id("earModelRow").style.display = ear.value.startsWith("phone") ? "" : "none"; } } })
         .observe($id("settingsModal"), { attributes: true, attributeFilter: ["class"] });
       $id("btnSaveSettings").addEventListener("click", async () => {
         const [li, co] = ear.value.split("-");
         const was = pref("listener", "phone");
         setPref("listener", li); setPref("counting", co);
+        if (v4 && li === "phone") { try { if (N.earModel() !== v4.value) { N.earSetModel(v4.value); try { state.engine = await (await fetch("/api/engine")).json(); } catch (_) {} renderEngineDot(); pollEngine(); } } catch (_) {} }
         if (li !== was) {
           window.__azEarOn = li === "phone";
           if (li === "phone") { try { N.earPrepare(); } catch (_) { window.__azEarOn = false; } }

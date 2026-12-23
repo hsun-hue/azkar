@@ -64,11 +64,14 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun debugReminders(): String = if (BuildConfig.DEBUG) Reminders.dump(a) else ""
 
     // the phone's own listener (Ear): the model run by the phone, the page told what it hears (window.__azEar)
-    @JavascriptInterface fun earStatus(): String = Ear.status()
-    @JavascriptInterface fun earPrepare() = Ear.prepare(a)
+    @JavascriptInterface fun earStatus(): String = Hear.status(a)
+    @JavascriptInterface fun earPrepare() = Hear.prepare(a)
     @JavascriptInterface fun earStart(test: Boolean): String = a.earStart(test)
-    @JavascriptInterface fun earStop() = Ear.stop()
-    @JavascriptInterface fun earRelease() = Ear.release()
+    @JavascriptInterface fun earStop() = Hear.stop()
+    @JavascriptInterface fun earRelease() = Hear.release()
+    /** which speech model the phone's listener runs: "v3" (built in) or "v4" (Quran Lab's TajweedFormer V4) */
+    @JavascriptInterface fun earModel(): String = Hear.model(a)
+    @JavascriptInterface fun earSetModel(m: String) = Hear.setModel(a, m)
     @JavascriptInterface fun earTest(): Boolean = BuildConfig.DEBUG
 
     // recordings of listening sessions (Settings → Listening), for measuring the listener on the owner's own recitation

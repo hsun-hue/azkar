@@ -49,6 +49,9 @@ jobs:
 
       - name: Build the APKs
         working-directory: android
+        env:
+          QURANLAB_KEY: ${{ secrets.QURANLAB_KEY }}
+          QURANLAB_KEY_DEV: ${{ secrets.QURANLAB_KEY_DEV }}
         run: ./gradlew --no-daemon --stacktrace assembleDebug assembleRelease
 
       - name: Enable KVM for the emulator
