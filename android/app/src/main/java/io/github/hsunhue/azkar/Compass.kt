@@ -26,9 +26,12 @@ class Compass(ctx: Context, private val send: (String) -> Unit) : SensorEventLis
     private val accel = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val magnet = sm?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
     private val geo = sm?.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)
+    // the magnetometer's raw feed with the phone's own estimate of its bias: used when the ordinary feed is silent
+    private val raw = sm?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD_UNCALIBRATED)
+    private var lastField = 0L
     // what has been heard from each sensor since the compass was last started (shown when no heading comes)
-    private val heard = IntArray(4)                 // rotation, geomagnetic rotation, accelerometer, magnetometer
-    private val registered = BooleanArray(4)
+    private val heard = IntArray(5)                 // rotation, geomagnetic rotation, accelerometer, magnetometer, raw magnetometer
+    private val registered = BooleanArray(5)
     private var lastRotation = 0L
     private var lastGeo = 0L
     private var sent = 0
@@ -46,12 +49,12 @@ class Compass(ctx: Context, private val send: (String) -> Unit) : SensorEventLis
     private var lastSent = 0L
 
     /** a magnetometer, and something to tell which way is down */
-    val available: Boolean get() = rotation != null || geo != null || (magnet != null && accel != null)
+    val available: Boolean get() = rotation != null || geo != null || ((magnet != null || raw != null) && accel != null)
 
     /** for the Qibla screen when no heading comes: which sensors the phone has, which answered, and how often */
     fun diag(): String {
         fun one(x: Sensor?, i: Int) = if (x == null) "none" else "${if (registered[i]) "on" else "refused"} ${heard[i]}"
-        return "rotation ${one(rotation, 0)} · geomagnetic ${one(geo, 1)} · accelerometer ${one(accel, 2)} · magnetometer ${one(magnet, 3)} · " +
+        return "rotation ${one(rotation, 0)} · geomagnetic ${one(geo, 1)} · accelerometer ${one(accel, 2)} · magnetometer ${one(magnet, 3)} · raw ${one(raw, 4)} · " +
             "headings $sent · too steep $flat · ${if (running) "running" else if (wanted) "waiting" else "stopped"}"
     }
 
@@ -75,10 +78,10 @@ class Compass(ctx: Context, private val send: (String) -> Unit) : SensorEventLis
         if (!wanted || running || sm == null || !available) return
         running = true
         primed = false
-        heard.fill(0); sent = 0; flat = 0; lastRotation = 0; lastGeo = 0
+        heard.fill(0); sent = 0; flat = 0; lastRotation = 0; lastGeo = 0; lastField = 0
         // every way of telling the heading is listened to; the best one that answers is used (the rotation sensor,
         // else the geomagnetic one, else gravity with the magnetometer). The magnetometer also says if it needs calibrating.
-        for ((i, x) in listOf(rotation, geo, accel, magnet).withIndex())
+        for ((i, x) in listOf(rotation, geo, accel, magnet, raw).withIndex())
             registered[i] = x != null && try { sm.registerListener(this, x, SensorManager.SENSOR_DELAY_GAME) } catch (_: Exception) { false }
     }
 
@@ -114,6 +117,13 @@ class Compass(ctx: Context, private val send: (String) -> Unit) : SensorEventLis
                 heard[3]++
                 calibration = e.accuracy
                 field = e.values.clone()
+                lastField = t
+                if (t - lastRotation < 1000 || t - lastGeo < 1000 || !fromGravityAndField()) return
+            }
+            Sensor.TYPE_MAGNETIC_FIELD_UNCALIBRATED -> {
+                heard[4]++
+                if (t - lastField < 1000 || e.values.size < 6) return        // the ordinary feed is answering: not needed
+                field = floatArrayOf(e.values[0] - e.values[3], e.values[1] - e.values[4], e.values[2] - e.values[5])
                 if (t - lastRotation < 1000 || t - lastGeo < 1000 || !fromGravityAndField()) return
             }
             else -> return
