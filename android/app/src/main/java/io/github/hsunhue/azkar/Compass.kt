@@ -25,6 +25,14 @@ class Compass(ctx: Context, private val send: (String) -> Unit) : SensorEventLis
     private val rotation = sm?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
     private val accel = sm?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val magnet = sm?.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
+    private val geo = sm?.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR)
+    // what has been heard from each sensor since the compass was last started (shown when no heading comes)
+    private val heard = IntArray(4)                 // rotation, geomagnetic rotation, accelerometer, magnetometer
+    private val registered = BooleanArray(4)
+    private var lastRotation = 0L
+    private var lastGeo = 0L
+    private var sent = 0
+    private var flat = 0
     private val r = FloatArray(9)
     private var gravity: FloatArray? = null
     private var field: FloatArray? = null
@@ -38,7 +46,14 @@ class Compass(ctx: Context, private val send: (String) -> Unit) : SensorEventLis
     private var lastSent = 0L
 
     /** a magnetometer, and something to tell which way is down */
-    val available: Boolean get() = magnet != null && (rotation != null || accel != null)
+    val available: Boolean get() = rotation != null || geo != null || (magnet != null && accel != null)
+
+    /** for the Qibla screen when no heading comes: which sensors the phone has, which answered, and how often */
+    fun diag(): String {
+        fun one(x: Sensor?, i: Int) = if (x == null) "none" else "${if (registered[i]) "on" else "refused"} ${heard[i]}"
+        return "rotation ${one(rotation, 0)} · geomagnetic ${one(geo, 1)} · accelerometer ${one(accel, 2)} · magnetometer ${one(magnet, 3)} · " +
+            "headings $sent · too steep $flat · ${if (running) "running" else if (wanted) "waiting" else "stopped"}"
+    }
 
     fun start(lat: Double, lng: Double) {
         declination = try {
@@ -60,10 +75,11 @@ class Compass(ctx: Context, private val send: (String) -> Unit) : SensorEventLis
         if (!wanted || running || sm == null || !available) return
         running = true
         primed = false
-        if (rotation != null) sm.registerListener(this, rotation, SensorManager.SENSOR_DELAY_GAME)
-        else sm.registerListener(this, accel, SensorManager.SENSOR_DELAY_GAME)
-        // its readings (when there is no rotation sensor) and, either way, whether it needs calibrating
-        sm.registerListener(this, magnet, SensorManager.SENSOR_DELAY_GAME)
+        heard.fill(0); sent = 0; flat = 0; lastRotation = 0; lastGeo = 0
+        // every way of telling the heading is listened to; the best one that answers is used (the rotation sensor,
+        // else the geomagnetic one, else gravity with the magnetometer). The magnetometer also says if it needs calibrating.
+        for ((i, x) in listOf(rotation, geo, accel, magnet).withIndex())
+            registered[i] = x != null && try { sm.registerListener(this, x, SensorManager.SENSOR_DELAY_GAME) } catch (_: Exception) { false }
     }
 
     fun pause() {
@@ -77,17 +93,28 @@ class Compass(ctx: Context, private val send: (String) -> Unit) : SensorEventLis
     }
 
     override fun onSensorChanged(e: SensorEvent) {
+        val t = SystemClock.uptimeMillis()
         when (e.sensor.type) {
-            Sensor.TYPE_ROTATION_VECTOR -> SensorManager.getRotationMatrixFromVector(r, e.values)
+            Sensor.TYPE_ROTATION_VECTOR -> {
+                heard[0]++
+                if (!matrixOf(e.values)) return
+                lastRotation = t
+            }
+            Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR -> {
+                heard[1]++
+                if (t - lastRotation < 1000 || !matrixOf(e.values)) return
+                lastGeo = t
+            }
             Sensor.TYPE_ACCELEROMETER -> {
+                heard[2]++
                 gravity = e.values.clone()
-                if (rotation != null || !fromGravityAndField()) return
+                if (t - lastRotation < 1000 || t - lastGeo < 1000 || !fromGravityAndField()) return
             }
             Sensor.TYPE_MAGNETIC_FIELD -> {
+                heard[3]++
                 calibration = e.accuracy
-                if (rotation != null) return
                 field = e.values.clone()
-                if (!fromGravityAndField()) return
+                if (t - lastRotation < 1000 || t - lastGeo < 1000 || !fromGravityAndField()) return
             }
             else -> return
         }
@@ -96,7 +123,7 @@ class Compass(ctx: Context, private val send: (String) -> Unit) : SensorEventLis
         val east = (r[1] - r[2]).toDouble()
         val north = (r[4] - r[5]).toDouble()
         val level = hypot(east, north)
-        if (level < 0.2) return                                     // lying face down, or on its side: no heading
+        if (level < 0.2) { flat++; return }                         // lying face down, or on its side: no heading
         val a = atan2(east, north)
         if (!primed) {
             sx = sin(a); cx = cos(a); primed = true
@@ -107,10 +134,18 @@ class Compass(ctx: Context, private val send: (String) -> Unit) : SensorEventLis
         val now = SystemClock.uptimeMillis()
         if (now - lastSent < 50) return
         lastSent = now
+        sent++
         var deg = Math.toDegrees(atan2(sx, cx)) + declination
         deg = ((deg % 360) + 360) % 360
         val tilt = if (level < 0.6) 1 else 0                        // held at an awkward angle: the page says so
         send("window.__azHeading && __azHeading(${"%.1f".format(java.util.Locale.ROOT, deg)}, $calibration, $tilt)")
+    }
+
+    private fun matrixOf(v: FloatArray): Boolean = try {
+        SensorManager.getRotationMatrixFromVector(r, if (v.size > 4) v.copyOf(4) else v)   // (some phones add a fifth value)
+        true
+    } catch (_: Exception) {
+        false
     }
 
     private fun fromGravityAndField(): Boolean {

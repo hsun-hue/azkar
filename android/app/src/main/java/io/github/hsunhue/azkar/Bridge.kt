@@ -43,6 +43,7 @@ class Bridge(private val a: MainActivity) {
     @JavascriptInterface fun setWidgetData(json: String) = Widgets.save(a, json)
     @JavascriptInterface fun haptic() = ui { a.web.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP) }
     @JavascriptInterface fun hasCompass(): Boolean = a.compass.available
+    @JavascriptInterface fun compassDiag(): String = a.compass.diag()
     @JavascriptInterface fun compass(on: Boolean, lat: Double, lng: Double) = ui { if (on) a.compass.start(lat, lng) else a.compass.stop() }
     @JavascriptInterface fun openChannelSettings(id: String) = ui { a.openChannelSettings(id) }
 

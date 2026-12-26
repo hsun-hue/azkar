@@ -31,7 +31,7 @@
     q: { from: "من الشمال الجغرافي", facing: "أنتِ تتجهين إلى القبلة", right: (d) => `استديري يمينًا ${d}°`, left: (d) => `استديري يسارًا ${d}°`,
       dist: (km) => `الكعبة على بعد ${km} كم`, flat: "أمسكي الهاتف مسطّحًا، أو قائمًا أمامك.",
       calib: "البوصلة تحتاج إلى معايرة: حرّكي الهاتف على شكل الرقم 8، بعيدًا عن المعادن والمغناطيس.",
-      none: (d, dir) => `لا توجد بوصلة في هذا الهاتف. اتجهي ${d}° مع عقارب الساعة من الشمال (${dir}).`, reading: "جارٍ قراءة البوصلة…",
+      none: (d, dir) => `لا توجد بوصلة في هذا الهاتف. اتجهي ${d}° مع عقارب الساعة من الشمال (${dir}).`, quiet: (d, dir) => `لم تصل قراءة من بوصلة الهاتف بعد — جارٍ إعادة المحاولة. في الأثناء: اتجهي ${d}° مع عقارب الساعة من الشمال (${dir}).`, reading: "جارٍ قراءة البوصلة…",
       hint: "أبعدي الهاتف عن المعادن والمغناطيس وسمّاعات الأذن.", myLoc: "موقعي",
       dirs: ["الشمال", "الشمال الشرقي", "الشرق", "الجنوب الشرقي", "الجنوب", "الجنوب الغربي", "الغرب", "الشمال الغربي"], card: ["ش", "ق", "ج", "غ"] },
     ear: { models: [["v3", "نموذج السمع: المدمج (v3.1)"], ["v4", "نموذج السمع: TajweedFormer V4 · جديد، قيد التجربة"]],
@@ -68,7 +68,8 @@
     q: { from: "from true north", facing: "You're facing the Qibla", right: (d) => `Turn right ${d}°`, left: (d) => `Turn left ${d}°`,
       dist: (km) => `The Kaʿbah is ${km} km away`, flat: "Hold your phone flat, or upright in front of you.",
       calib: "The compass needs calibrating: move your phone in a figure 8, away from metal and magnets.",
-      none: (d, dir) => `This phone has no compass. Face ${d}° clockwise from north (${dir}).`, reading: "Reading the compass…",
+      none: (d, dir) => `This phone has no compass. Face ${d}° clockwise from north (${dir}).`,
+      quiet: (d, dir) => `No reading from the phone's compass yet — trying again. Meanwhile: face ${d}° clockwise from north (${dir}).`, reading: "Reading the compass…",
       hint: "Keep the phone away from metal, magnets and earbuds.", myLoc: "My location",
       dirs: ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"], card: ["N", "E", "S", "W"] },
     ear: { models: [["v3", "Speech model: built in (v3.1)"], ["v4", "Speech model: TajweedFormer V4 · new, being tried"]],
@@ -879,7 +880,17 @@
     $id("qbTurn").textContent = ""; $id("qbHint").textContent = L.q.reading;
     try { N.compass(true, lat, lng); } catch (_) {}
     clearTimeout(qWait);
-    qWait = setTimeout(() => { if (qOn && !qLast) { qv.classList.add("none"); $id("qbHint").textContent = L.q.none(Math.round(qb), dirOf(qb)); } }, 6000);
+    // no heading yet: say so (with what the sensors report, to tell why), and start the compass again until one comes
+    const again = (ms) => { qWait = setTimeout(() => {
+      if (!qOn || qLast) return;
+      let d = ""; try { d = N.compassDiag(); } catch (_) {}
+      qv.classList.add("none");
+      $id("qbHint").textContent = L.q.quiet(Math.round(qb), dirOf(qb)) + (d ? `\n(${d})` : "");
+      $id("qbHint").style.whiteSpace = "pre-line";
+      try { N.compass(false, 0, 0); N.compass(true, lat, lng); } catch (_) {}
+      again(4000);
+    }, ms); };
+    again(4000);
   }
   function qiblaOff() { qOn = false; clearTimeout(qWait); try { N.compass(false, 0, 0); } catch (_) {} }
   $id("qbMeta").onclick = () => { tick(); tab("settings"); setTimeout(() => { const g = $id("btnGeo"); if (g) g.scrollIntoView({ block: "center" }); }, 250); };
